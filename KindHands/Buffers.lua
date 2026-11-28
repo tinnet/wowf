@@ -1,0 +1,160 @@
+-- KindHands: who just buffed you, for "Buff back people who buff you".
+-- Watches your own buffs (UNIT_AURA on you) and remembers the players who cast
+-- one of a minute or more, for a few minutes. KindHands.lua offers them while the
+-- game has a unit for them (target, group, mouseover, a nameplate), and by name
+-- while it doesn't.
+--
+-- Who buffed you comes from the aura's sourceUnit: the game only names a caster that
+-- has a unit token right then. A stranger without one comes back as nobody and isn't
+-- remembered. Friendly player nameplates make strangers visible.
+local _, ns = ...
+local plain = ns.plain
+local MIN_DURATION = 60 -- seconds; shorter auras (Renew, shields, procs) aren't buffs
+local KEEP = 300 -- seconds a buffer stays on the list after their last buff
+
+-- guid -> { guid, name, fullName, at, seen, gone }. seen: them as readUnit read them
+-- when they buffed you (for buffing back by name). gone: a by-name press couldn't
+-- target them; skipped until the game has a unit for them again or they buff again.
+local buffers = {}
+local expires = {} -- auraInstanceID -> expirationTime, to notice rebuffs (refreshes)
+local sent = {} -- castGUID -> spellID of your by-name casts, until they land
+local castAt -- GetTime() of the last by-name press, until its cast shows up
+
+-- Buffers still worth a look, most recent first.
+function ns.buffers()
+    local now, list = GetTime(), {}
+    for guid, b in pairs(buffers) do
+        if now - b.at > KEEP then
+            buffers[guid] = nil
+        else
+            list[#list + 1] = b
+        end
+    end
+    table.sort(list, function(a, b)
+        return a.at > b.at
+    end)
+    return list
+end
+
+-- One new or refreshed aura on you.
+local function noticed(aura)
+    local duration = plain(aura.duration)
+    if not (plain(aura.isHelpful) and duration and duration >= MIN_DURATION) then
+        return
+    end
+    local source = plain(aura.sourceUnit)
+    if not source or not UnitIsPlayer(source) or UnitIsUnit(source, "player") then
+        return -- nobody the game named, your own, or an NPC
+    end
+    local guid = plain(UnitGUID(source))
+    local who, realm = UnitName(source)
+    who, realm = plain(who), plain(realm)
+    if not (guid and who) then
+        return
+    end
+    buffers[guid] = {
+        guid = guid,
+        name = who,
+        fullName = (realm and realm ~= "") and (who .. "-" .. realm) or who,
+        at = GetTime(),
+        -- what they have and their level now, for buffing back once the game has
+        -- no unit for them any more
+        seen = ns.readUnit(source),
+    }
+end
+
+-- Remembers every aura's expiration, so a rebuff (same aura, later expiration) is seen.
+local function seed()
+    wipe(expires)
+    for i = 1, 40 do
+        local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+        if not aura then
+            break
+        end
+        local id = plain(aura.auraInstanceID)
+        if id then
+            expires[id] = plain(aura.expirationTime)
+        end
+    end
+end
+
+local function onAura(info)
+    if info.isFullUpdate then
+        seed() -- don't know what changed; everything already there counts as old
+        return
+    end
+    if not (ns.db and ns.db.buffBuffers) then
+        return
+    end
+    for _, aura in ipairs(info.addedAuras or {}) do
+        local id = plain(aura.auraInstanceID)
+        if id then
+            expires[id] = plain(aura.expirationTime)
+        end
+        noticed(aura)
+    end
+    for _, id in ipairs(info.updatedAuraInstanceIDs or {}) do
+        local aura = C_UnitAuras.GetAuraDataByAuraInstanceID("player", id)
+        local ends = aura and plain(aura.expirationTime)
+        if ends then
+            local before = expires[id]
+            expires[id] = ends
+            if before and ends > before + 1 then
+                noticed(aura)
+            end
+        end
+    end
+    for _, id in ipairs(info.removedAuraInstanceIDs or {}) do
+        expires[id] = nil
+    end
+end
+
+local function named(target)
+    for _, b in pairs(buffers) do
+        if target == b.name or target == b.fullName then
+            return b
+        end
+    end
+end
+
+local events = CreateFrame("Frame")
+events:SetScript("OnEvent", function(_, event, _, a, b, c)
+    if event == "UNIT_AURA" then
+        onAura(a)
+    elseif event == "UNIT_SPELLCAST_SENT" then
+        local target, castGUID, spellID = plain(a), plain(b), plain(c)
+        if castGUID and target and named(target) then
+            sent[castGUID] = { buffer = named(target), spellID = spellID }
+            castAt = nil -- the by-name cast did go out
+        end
+    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+        -- Your buff on them landed: count it as theirs, so the next by-name press
+        -- (from what they had when they buffed you) doesn't cast it again.
+        local cast = sent[plain(a) or ""]
+        if cast then
+            sent[a] = nil
+            local id = cast.buffer.seen and ns.watchedID(cast.spellID)
+            if id then
+                cast.buffer.seen.has[id] = true
+                cast.buffer.seen.mine[id] = true
+            end
+        end
+    end
+end)
+events:RegisterUnitEvent("UNIT_AURA", "player")
+events:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
+events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+
+-- After a by-name press: a by-name cast that went out shows as UNIT_SPELLCAST_SENT
+-- (clearing castAt); a moment without one means they weren't there to target.
+function ns.afterByName(buffer)
+    local at = GetTime()
+    castAt = at
+    C_Timer.After(0.5, function()
+        if castAt == at then
+            castAt = nil
+            buffer.gone = true
+            ns.say(("couldn't target %s: not nearby?"):format(buffer.name))
+        end
+    end)
+end

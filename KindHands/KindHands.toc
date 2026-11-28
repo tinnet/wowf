@@ -1,12 +1,13 @@
 ## Interface: 16001
 ## Title: KindHands
-## Notes: One button that buffs your target, you, and your party with whatever they're missing from you.
+## Notes: A button that shows who to buff next (target, you, your group, whoever buffed you, or anyone nearby) and casts it.
 ## Author: Martin Contento
-## Version: 0.1.0
+## Version: 0.2.0
 ## IconTexture: Interface\Icons\Spell_Holy_SealOfSacrifice
 ## SavedVariables: KindHandsDB
-## AddonCompartmentFunc: KindHands_ToggleWindow
+## AddonCompartmentFunc: KindHands_Compartment
 
 Logic.lua
 KindHands.lua
-Window.lua
+Buffers.lua
+Minimap.lua

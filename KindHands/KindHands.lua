@@ -1,21 +1,30 @@
--- KindHands: one button that casts the next buff someone is missing.
--- Nothing runs in the background: the choice is made when you press it (PreClick
--- on a secure button), out of combat only. Order: your friendly target, you,
--- then your party. A buff counts as there whenever it's there at all.
+-- KindHands: a button that shows who to buff next and with what; click it to cast.
+-- Out of combat only (it hides when a fight starts). It looks at, in order: your
+-- friendly target, you, people who just buffed you (option), your party or raid,
+-- and with "leveling mode" anyone the game has a unit for nearby (nameplates,
+-- mouseover, soft target). A buff counts as there whenever it's there at all.
+-- The same button can be bound to a key or clicked from a macro; it then decides on
+-- the press, so it's never stale.
 -- This file reads the game; the choosing itself is in Logic.lua (tested in tests/).
 local ADDON, ns = ...
 local Logic = ns.Logic
 local BUFFS = Logic.BUFFS
 local BANK = Enum.SpellBookSpellBank.Player
 local BUTTON = "KindHandsButton"
-local PARTY = { "party1", "party2", "party3", "party4" }
+local ICON = "Interface\\Icons\\Spell_Holy_SealOfSacrifice"
+local TICK = 0.5 -- seconds between looks while the button is out
 
 local playerClass
 local db
 local ranks -- buff's rank 1 ID -> the ranks you know, lowest level first; nil = rebuild
+local plates = {} -- nameplate unit tokens, from NAME_PLATE_UNIT_ADDED/REMOVED
 
 local function say(msg)
     UIErrorsFrame:AddExternalErrorMessage("KindHands: " .. msg)
+end
+
+local function chat(msg)
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99KindHands|r: " .. msg)
 end
 
 -- issecretvalue only exists on clients with secret values; treat those as unknown.
@@ -130,42 +139,106 @@ local function canBuff(unit)
         and UnitCanAssist("player", unit)
 end
 
+-- Someone outside your group: a player, and buffing them won't flag you for PvP.
+local function strangerOK(unit)
+    return UnitIsPlayer(unit) and not (UnitIsPVP(unit) and not UnitIsPVP("player"))
+end
+
 local function prepare()
     ranks = ranks or buildRanks()
     watchedNames = watchedNames or buildWatchedNames()
 end
 
--- Friendly target, then you, then your party. Returns rank, unit; or nil and the
--- names of those who lack something of yours but are out of range.
-local function pick()
-    prepare()
-    local far = {}
-    local function try(unit, isMe)
-        local rank, tooFar = pickFor(unit, isMe)
-        if tooFar then
-            far[#far + 1] = UnitName(unit) or unit
-        end
-        return rank
+-- Who to look at, best first: { unit, why, report (say when out of range), stranger }.
+local function sources()
+    local list = {}
+    local function add(unit, why, report, stranger)
+        list[#list + 1] = { unit = unit, why = why, report = report, stranger = stranger }
     end
-    if canBuff("target") and not UnitIsUnit("target", "player") then
-        local rank = try("target", false)
-        if rank then
-            return rank, "target"
-        end
+    add("target", "your target", true)
+    if db.buffSelf then
+        add("player", "you")
     end
-    local rank = db.buffSelf and try("player", true)
-    if rank then
-        return rank, "player"
-    end
-    for _, unit in ipairs(PARTY) do
-        if canBuff(unit) and not UnitIsUnit(unit, "target") then
-            rank = try(unit, false)
-            if rank then
-                return rank, unit
+    if db.buffBuffers then
+        for _, b in ipairs(ns.buffers()) do
+            local unit = plain(UnitTokenFromGUID(b.guid))
+            if unit then
+                add(unit, "buffed you", true, true)
             end
         end
     end
-    return nil, nil, far
+    local n = GetNumGroupMembers()
+    if IsInRaid() then
+        for i = 1, n do
+            add("raid" .. i, "raid", true)
+        end
+    else
+        for i = 1, math.min(n - 1, 4) do
+            add("party" .. i, "party", true)
+        end
+    end
+    if db.leveling then
+        add("mouseover", "nearby", false, true)
+        add("softfriend", "nearby", false, true)
+        for unit in pairs(plates) do
+            add(unit, "nearby", false, true)
+        end
+    end
+    return list
+end
+
+-- What the next press casts: { rank, unit, who, class, why } or { rank, byName =
+-- buffer, ... }; or nil and the names of those who lack something of yours but are
+-- out of range.
+local function pick()
+    prepare()
+    local far, done = {}, {}
+    for _, s in ipairs(sources()) do
+        local unit = s.unit
+        local isMe = unit == "player"
+        local guid = UnitExists(unit) and plain(UnitGUID(unit))
+        if
+            guid
+            and not done[guid]
+            and (isMe or not UnitIsUnit(unit, "player"))
+            and canBuff(unit)
+            and (not s.stranger or strangerOK(unit))
+        then
+            done[guid] = true
+            local rank, tooFar = pickFor(unit, isMe)
+            if rank then
+                return {
+                    rank = rank,
+                    unit = unit,
+                    who = UnitName(unit),
+                    class = plain(select(2, UnitClass(unit))),
+                    why = s.why,
+                }
+            elseif tooFar and s.report then
+                far[#far + 1] = UnitName(unit) or unit
+            end
+        end
+    end
+    -- People who buffed you and have no unit now: by name, from what they had when
+    -- they buffed you. Only with no target of your own, which a failed /targetexact
+    -- would leave in place with the cast aimed at it.
+    if db.buffBuffers and not UnitExists("target") then
+        for _, b in ipairs(ns.buffers()) do
+            if not b.gone and b.seen and not plain(UnitTokenFromGUID(b.guid)) then
+                local rank = Logic.candidates(playerClass, b.seen, ranks, db.onlySuitable)[1]
+                if rank then
+                    return {
+                        rank = rank,
+                        byName = b,
+                        who = b.name,
+                        class = b.seen.class,
+                        why = "buffed you",
+                    }
+                end
+            end
+        end
+    end
+    return nil, far
 end
 
 -- Whether you know any buff the button could cast, given the "Also buff myself" option.
@@ -178,7 +251,7 @@ local function canGiveAnything()
     return false
 end
 
--- Why a press casts nothing.
+-- Why there's nothing to cast.
 local function nothingToCast(far)
     if not BUFFS[playerClass] then
         return "no buffs for your class"
@@ -190,68 +263,186 @@ local function nothingToCast(far)
     return "everyone in reach has your buffs"
 end
 
--- For Window.lua (buff back): the rank to cast on one unit, or nil and why not:
--- out of range (true/false), and whether it can take buffs at all.
-function ns.pickFor(unit)
-    prepare()
-    if not canBuff(unit) then
-        return nil, false, false
+-- "Arcane Intellect(Rank 2)", as /cast wants a rank; the plain name for spells
+-- without ranks.
+local function castName(id)
+    local name = C_Spell.GetSpellName(id)
+    local rank = plain(C_Spell.GetSpellSubtext(id))
+    if name and rank and rank ~= "" then
+        return name .. "(" .. rank .. ")"
     end
-    local rank, far = pickFor(unit, false)
-    return rank, far, true
+    return name
 end
--- For Window.lua: a unit as Logic sees it, kept for when there's no unit for them later.
+
+-- For Buffers.lua
 function ns.readUnit(unit)
     prepare()
     return readUnit(unit, false)
 end
-
--- For Window.lua: the best rank for a unit read earlier, without a range check.
-function ns.pickForData(data)
-    prepare()
-    return Logic.candidates(playerClass, data, ranks, db.onlySuitable)[1]
-end
--- For Window.lua: the rank 1 ID KindHands watches for under this spell's name, or nil.
 function ns.watchedID(spellID)
     prepare()
     return watchedNames[C_Spell.GetSpellName(spellID) or ""]
 end
 ns.say, ns.plain = say, plain
 
+---------------------------------------------------------------------------
+-- The button
+---------------------------------------------------------------------------
 local button = CreateFrame("Button", BUTTON, UIParent, "SecureActionButtonTemplate")
-button:RegisterForClicks("AnyUp")
+button:SetSize(36, 36)
+button:SetFrameStrata("MEDIUM")
+button:SetClampedToScreen(true)
+button:SetMovable(true)
+button:RegisterForClicks("LeftButtonUp")
+button:RegisterForDrag("RightButton")
 button:SetAttribute("useOnKeyDown", false) -- act on release, same for keys and /click
+button:Hide()
+
+local icon = button:CreateTexture(nil, "ARTWORK")
+icon:SetAllPoints()
+icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+button:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
+local whoText = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+whoText:SetPoint("BOTTOMLEFT", button, "RIGHT", 6, 1)
+local spellText = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+spellText:SetPoint("TOPLEFT", button, "RIGHT", 6, -1)
+
+local current -- what the button shows: pick()'s choice, or nil
+local fighting = false -- from PLAYER_REGEN_DISABLED, a moment before InCombatLockdown()
+
+local function describe(choice)
+    local spell = C_Spell.GetSpellName(choice.rank.id) or "?"
+    local rank = plain(C_Spell.GetSpellSubtext(choice.rank.id))
+    if rank and rank ~= "" then
+        spell = spell .. " (" .. rank .. ")"
+    end
+    return spell
+end
+
+local function show(choice)
+    current = choice
+    if not choice then
+        button:Hide()
+        return
+    end
+    icon:SetTexture(C_Spell.GetSpellTexture(choice.rank.id))
+    icon:SetDesaturated(not C_Spell.IsSpellUsable(choice.rank.id))
+    local color = choice.class and C_ClassColor.GetClassColor(choice.class)
+    local who = choice.who or "?"
+    whoText:SetText(color and color:WrapTextInColorCode(who) or who)
+    spellText:SetText(describe(choice) .. "  |cff999999" .. choice.why .. "|r")
+    button:Show()
+    if GameTooltip:GetOwner() == button then
+        button:GetScript("OnEnter")(button)
+    end
+end
+
+-- Whether the button may be out now (it's always clickable from a key or macro).
+local function wanted()
+    return db.showButton
+        and not fighting
+        and not InCombatLockdown()
+        and not UnitIsDeadOrGhost("player")
+        and not UnitOnTaxi("player")
+end
+
+local function refresh()
+    if wanted() then
+        show((pick()))
+    elseif not InCombatLockdown() then
+        show(nil)
+    end
+end
 
 button:SetScript("PreClick", function(self)
+    -- first: changing a secure button's attributes in combat is blocked
     if InCombatLockdown() then
         say("can't pick buffs in combat")
         return
     end
-    local rank, unit, far = pick()
-    if rank then
-        self:SetAttribute("type", "spell")
-        self:SetAttribute("spell", rank.id)
-        self:SetAttribute("unit", unit)
-    else
-        self:SetAttribute("type", nil)
-        say(nothingToCast(far))
+    self:SetAttribute("type", nil)
+    local choice, far = pick()
+    if wanted() then
+        show(choice)
     end
+    if not choice then
+        say(nothingToCast(far))
+    elseif choice.byName then
+        self:SetAttribute("type", "macro")
+        self:SetAttribute(
+            "macrotext",
+            ("/targetexact %s\n/cast [@target,help,nodead] %s\n/cleartarget"):format(
+                choice.byName.fullName,
+                castName(choice.rank.id)
+            )
+        )
+    else
+        self:SetAttribute("type", "spell")
+        self:SetAttribute("spell", choice.rank.id)
+        self:SetAttribute("unit", choice.unit)
+    end
+    self.pressed = choice
 end)
 
 -- Clear after each cast so nothing stale is cast if the next press is in combat.
 button:SetScript("PostClick", function(self)
+    if InCombatLockdown() then
+        return
+    end
+    self:SetAttribute("type", nil)
+    if self.pressed and self.pressed.byName then
+        ns.afterByName(self.pressed.byName)
+    end
+    self.pressed = nil
+end)
+
+button:SetScript("OnDragStart", function(self)
     if not InCombatLockdown() then
-        self:SetAttribute("type", nil)
+        self:StartMoving()
     end
 end)
+button:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local point, _, relativePoint, x, y = self:GetPoint()
+    db.point, db.relativePoint, db.x, db.y = point, relativePoint, x, y
+end)
+
+button:SetScript("OnEnter", function(self)
+    if not current then
+        return
+    end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(describe(current))
+    GameTooltip:AddLine(("on %s (%s)"):format(current.who or "?", current.why), 1, 1, 1)
+    if current.byName then
+        GameTooltip:AddLine("No unit for them right now: targets them by name.", 0.7, 0.7, 0.7)
+    end
+    GameTooltip:AddLine("Right-drag to move.", 0.7, 0.7, 0.7)
+    GameTooltip:Show()
+end)
+button:SetScript("OnLeave", function()
+    GameTooltip:Hide()
+end)
+
+C_Timer.NewTicker(TICK, function()
+    if db then
+        refresh()
+    end
+end)
+
+function ns.togglePrompt()
+    ns.showSetting:SetValue(not db.showButton)
+    refresh()
+    chat(db.showButton and "button shown" or "button hidden (a key or macro still works)")
+end
 
 BINDING_HEADER_KINDHANDS = "KindHands"
 _G["BINDING_NAME_CLICK " .. BUTTON .. ":LeftButton"] = "Buff next missing"
 
-local function chat(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99KindHands|r: " .. msg)
-end
-
+---------------------------------------------------------------------------
+-- Slash command, macro
+---------------------------------------------------------------------------
 local MACRO_NAME = "KindHands"
 local MACRO_ICON = "Spell_Holy_SealOfSacrifice"
 local MACRO_BODY = "/click " .. BUTTON
@@ -275,124 +466,152 @@ local function makeMacro()
 end
 
 local function status()
-    local rank, unit, far = pick()
-    local next_ = rank
-            and unit
-            and ("%s (%s) on %s"):format(
-                C_Spell.GetSpellName(rank.id) or "?",
-                C_Spell.GetSpellSubtext(rank.id) or "",
-                UnitName(unit) or unit
-            )
+    local choice, far = pick()
+    local next_ = choice
+            and ("%s on %s (%s)"):format(describe(choice), choice.who or "?", choice.why)
         or ("nothing (" .. nothingToCast(far) .. ")")
     chat("next press casts " .. next_ .. ".")
-    chat(
-        "use it: /kindhands macro, or bind a key in Options > Keybindings > AddOns, "
-            .. "or /click "
-            .. BUTTON
-            .. " in your own macro"
-    )
+    chat("/kindhands toggle shows or hides the button; /kindhands macro makes a macro for a bar.")
 end
 
 SLASH_KINDHANDS1 = "/kindhands"
 SlashCmdList.KINDHANDS = function(msg)
+    msg = msg:lower():match("^%s*(.-)%s*$")
     if InCombatLockdown() then
         chat("not in combat")
-    elseif msg:lower():match("^%s*macro%s*$") then
+    elseif msg == "macro" then
         makeMacro()
-    elseif msg:lower():match("^%s*window%s*$") then
-        ns.toggleWindow()
+    elseif msg == "toggle" then
+        ns.togglePrompt()
+    elseif msg == "options" then
+        ns.openOptions()
     else
         status()
     end
 end
 
--- Whether the button can be used at all: a key bound to it, or any macro on your
--- bars that clicks it (ours or your own). Action slots 1-180 cover every bar page.
-local function reachable()
-    if GetBindingKey("CLICK " .. BUTTON .. ":LeftButton") then
-        return true
-    end
-    for slot = 1, 180 do
-        local kind, id = GetActionInfo(slot)
-        if kind == "macro" and id then
-            local body = GetMacroBody(id)
-            if body and body:find(BUTTON, 1, true) then
-                return true
-            end
-        end
-    end
-    return false
+---------------------------------------------------------------------------
+-- Options
+---------------------------------------------------------------------------
+local category
+
+local function checkbox(variable, key, label, default, tooltip)
+    local setting = Settings.RegisterAddOnSetting(
+        category,
+        variable,
+        key,
+        db,
+        Settings.VarType.Boolean,
+        label,
+        default and Settings.Default.True or Settings.Default.False
+    )
+    Settings.CreateCheckbox(category, setting, tooltip)
+    return setting
 end
 
 local function registerSettings()
-    local category = Settings.RegisterVerticalLayoutCategory("KindHands")
-    local onlySuitable = Settings.RegisterAddOnSetting(
-        category,
+    category = Settings.RegisterVerticalLayoutCategory("KindHands")
+    ns.showSetting = checkbox(
+        "KINDHANDS_SHOW_BUTTON",
+        "showButton",
+        "Show the button",
+        true,
+        "Shows who to buff next out of combat; click it to cast. Off: only a key "
+            .. "binding or macro casts (/click KindHandsButton). Also: click the minimap button."
+    )
+    checkbox(
         "KINDHANDS_ONLY_SUITABLE",
         "onlySuitable",
-        db,
-        Settings.VarType.Boolean,
         "Only buffs that suit them",
-        Settings.Default.True
-    )
-    Settings.CreateCheckbox(
-        category,
-        onlySuitable,
+        true,
         "On: only buffs that suit them: mana buffs for mana users, Might for melee, "
             .. "Wisdom for casters (Might for casters too until you learn Wisdom). "
             .. "Off: once they have what suits them, give them anything else of yours they "
             .. "lack, e.g. Arcane Intellect on a Warrior passing by."
     )
-
-    local buffSelf = Settings.RegisterAddOnSetting(
-        category,
+    checkbox(
         "KINDHANDS_BUFF_SELF",
         "buffSelf",
-        db,
-        Settings.VarType.Boolean,
         "Also buff myself",
-        Settings.Default.True
-    )
-    Settings.CreateCheckbox(
-        category,
-        buffSelf,
+        true,
         "On: when your target has everything (or you have no friendly target), buff "
-            .. "yourself before your party, including self-only buffs like Inner Fire. "
+            .. "yourself before anyone else, including self-only buffs like Inner Fire. "
             .. "Off: only ever buff others."
     )
+    checkbox(
+        "KINDHANDS_BUFF_BUFFERS",
+        "buffBuffers",
+        "Buff back people who buff you",
+        true,
+        "Players who buffed you in the last 5 minutes come right after you. When the "
+            .. "game has no unit for them any more (and you have no target), the press "
+            .. "targets them by name, casts and clears the target. The game only says who "
+            .. "buffed you when it has a unit for them: friendly player nameplates help."
+    )
+    checkbox(
+        "KINDHANDS_LEVELING",
+        "leveling",
+        "Leveling mode: anyone nearby",
+        false,
+        "Also offer any player nearby who lacks your buffs, after your group: whoever has "
+            .. "a nameplate, your mouseover and soft target. Turn on friendly player "
+            .. "nameplates (Shift+V by default) so the game sees them. Players flagged for "
+            .. "PvP are skipped unless you are flagged too."
+    )
     Settings.RegisterAddOnCategory(category)
+end
+
+function ns.openOptions()
+    if not InCombatLockdown() then
+        Settings.OpenToCategory(category:GetID())
+    end
+end
+
+local function place()
+    button:ClearAllPoints()
+    button:SetPoint(
+        db.point or "CENTER",
+        UIParent,
+        db.relativePoint or "CENTER",
+        db.x or 0,
+        db.y or -180
+    )
 end
 
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:SetScript("OnEvent", function(self, event, arg)
     if event == "SPELLS_CHANGED" then
-        ranks = nil -- rebuilt on the next press
-    elseif event == "PLAYER_ENTERING_WORLD" then
-        -- once per login, after the bars and bindings have settled
-        self:UnregisterEvent("PLAYER_ENTERING_WORLD")
-        C_Timer.After(5, function()
-            ranks = ranks or buildRanks()
-            -- only nag when you know at least one buff (not Rogues, not a Hunter without
-            -- Trueshot Aura, ...) and nothing reaches the button
-            if canGiveAnything() and not reachable() then
-                chat(
-                    "loaded, but there's no way to press it yet: bind a key "
-                        .. "(Options > Keybindings > AddOns) or type /kindhands macro "
-                        .. "and put the macro on a bar."
-                )
-            end
-        end)
+        ranks = nil -- rebuilt on the next look
+    elseif event == "NAME_PLATE_UNIT_ADDED" then
+        plates[arg] = true
+    elseif event == "NAME_PLATE_UNIT_REMOVED" then
+        plates[arg] = nil
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        -- the last moment before the lockdown: hide now, back after the fight
+        fighting = true
+        button:SetAttribute("type", nil)
+        show(nil)
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        fighting = false
+        refresh()
     elseif arg == ADDON then
         self:UnregisterEvent("ADDON_LOADED")
         KindHandsDB = KindHandsDB or {}
         db = KindHandsDB
-        registerSettings()
-        local _, class = UnitClass("player")
-        playerClass = class
-        self:RegisterEvent("SPELLS_CHANGED")
-        if BUFFS[class] then -- no reminder for classes without buffs (Rogues, Warriors)
-            self:RegisterEvent("PLAYER_ENTERING_WORLD")
+        ns.db = db
+        -- the old buff back window kept its minimap angle here
+        if db.window then
+            db.minimapAngle = db.minimapAngle or db.window.minimapAngle
+            db.window = nil
         end
+        registerSettings()
+        place()
+        playerClass = select(2, UnitClass("player"))
+        self:RegisterEvent("SPELLS_CHANGED")
+        self:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+        self:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+        self:RegisterEvent("PLAYER_REGEN_DISABLED")
+        self:RegisterEvent("PLAYER_REGEN_ENABLED")
     end
 end)
