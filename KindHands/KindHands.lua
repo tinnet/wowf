@@ -154,10 +154,13 @@ local function pickFor(unit, isMe)
 end
 
 -- Alive, online, friendly. Range is pickFor's business, so it can say who's too far.
+-- Not on a flight path: they're gone before a cast lands (UnitOnTaxi takes any unit
+-- in the API docs; whether it answers for other players is unchecked).
 local function canBuff(unit)
     return UnitExists(unit)
         and UnitIsConnected(unit)
         and not UnitIsDeadOrGhost(unit)
+        and not plain(UnitOnTaxi(unit))
         and UnitCanAssist("player", unit)
 end
 
