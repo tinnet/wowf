@@ -121,9 +121,30 @@ end
 
 -- The rank to cast on the unit, or nil. Second return: true when it lacks something
 -- of yours but is out of range for all of it.
+-- guid -> { [buff's rank 1 ID] = GetTime() until which it counts as there }: the game
+-- refused it with "A more powerful spell is already active". Something else holds it
+-- off that KindHands doesn't know by name (a scroll, a campfire-style buff, ...), so
+-- the button would offer it forever. Learned from the refusal instead of a list.
+local refused = {}
+local REFUSED_FOR = 600
+local lastPress -- { guid, id, at } of the button's last cast, for UI_ERROR_MESSAGE
+
+-- Counts refused buffs as there, so Logic skips them.
+local function withRefused(data, guid)
+    local now = GetTime()
+    for id, untilAt in pairs(guid and refused[guid] or {}) do
+        if untilAt > now then
+            data.has[id] = true
+        else
+            refused[guid][id] = nil
+        end
+    end
+    return data
+end
+
 local function pickFor(unit, isMe)
-    local options =
-        Logic.candidates(playerClass, readUnit(unit, isMe), ranks, db.onlySuitable, db.kingsFirst)
+    local data = withRefused(readUnit(unit, isMe), plain(UnitGUID(unit)))
+    local options = Logic.candidates(playerClass, data, ranks, db.onlySuitable, db.kingsFirst)
     for _, rank in ipairs(options) do
         if isMe or inRange(rank.id, unit) then
             return rank
@@ -282,8 +303,9 @@ local function pick()
                 and not ns.skip[b.guid]
                 and not plain(UnitTokenFromGUID(b.guid))
             then
+                local seen = withRefused(b.seen, b.guid)
                 local rank =
-                    Logic.candidates(playerClass, b.seen, ranks, db.onlySuitable, db.kingsFirst)[1]
+                    Logic.candidates(playerClass, seen, ranks, db.onlySuitable, db.kingsFirst)[1]
                 if rank then
                     return {
                         rank = rank,
@@ -455,8 +477,12 @@ button:SetScript("PostClick", function(self)
         return
     end
     self:SetAttribute("type", nil)
-    if self.pressed and self.pressed.byName then
-        local c = self.pressed
+    local c = self.pressed
+    if c then
+        -- for UI_ERROR_MESSAGE: who and what, should the game refuse it
+        lastPress = { guid = c.guid, id = ns.watchedID(c.rank.id), at = GetTime() }
+    end
+    if c and c.byName then
         ns.afterByName({
             guid = c.guid,
             name = c.who,
@@ -668,8 +694,22 @@ end
 
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
-f:SetScript("OnEvent", function(self, event, arg)
-    if event == "SPELLS_CHANGED" then
+f:SetScript("OnEvent", function(self, event, arg, message)
+    if event == "UI_ERROR_MESSAGE" then
+        local p = lastPress
+        if
+            p
+            and p.guid
+            and p.id
+            and message == SPELL_FAILED_AURA_BOUNCED -- "A more powerful spell is already active"
+            and GetTime() - p.at < 1
+        then
+            lastPress = nil
+            refused[p.guid] = refused[p.guid] or {}
+            refused[p.guid][p.id] = GetTime() + REFUSED_FOR
+            refresh()
+        end
+    elseif event == "SPELLS_CHANGED" then
         ranks = nil -- rebuilt on the next look
     elseif event == "NAME_PLATE_UNIT_ADDED" then
         plates[arg] = true
@@ -701,5 +741,6 @@ f:SetScript("OnEvent", function(self, event, arg)
         self:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
         self:RegisterEvent("PLAYER_REGEN_DISABLED")
         self:RegisterEvent("PLAYER_REGEN_ENABLED")
+        self:RegisterEvent("UI_ERROR_MESSAGE")
     end
 end)

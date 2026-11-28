@@ -82,3 +82,8 @@ CHAT_FRAMES = {}
 --- Blizzard_SharedXML/ClassColors.lua
 ---@type table<string, ColorMixin>
 RAID_CLASS_COLORS = {}
+
+--- Client global string (GlobalStrings; Ketho's globalstring data has it in every
+--- locale): "A more powerful spell is already active"
+---@type string
+SPELL_FAILED_AURA_BOUNCED = ""
