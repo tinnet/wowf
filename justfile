@@ -12,8 +12,9 @@ wow_dir := env("WOW_DIR", if os() == "windows" {
 })
 addons_dir := wow_dir / "_forever_/Interface/AddOns"
 
-# run tools from mise.toml even if mise isn't activated in the shell
-x := "mise exec --"
+# run tools from mise.toml even if mise isn't activated in the shell; --quiet keeps
+# mise's own chatter (auto prune, install progress) out, errors still show
+x := "mise exec --quiet --"
 lua_files := "$(git ls-files --cached --others --exclude-standard '*.lua' ':!types/*' ':!scripts/*' ':!tests/*')"
 test_files := "$(git ls-files --cached --others --exclude-standard 'tests/*.lua')"
 busted := ".cache/rocks/bin/busted"
