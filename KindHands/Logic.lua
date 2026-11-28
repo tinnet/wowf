@@ -10,9 +10,13 @@ ns.Logic = Logic
 -- count as having it (group versions, other armors). `blessing`: each Paladin's
 -- Blessings replace each other, so one of yours per unit. `standsIn`: with "only buffs
 -- that suit them" on, this may go to someone that buff suits while you don't know it.
+-- `last`: tried after the class's other buffs unless "Blessing of Kings first" is on.
 Logic.BUFFS = {
     PALADIN = {
-        { id = 20217, who = "any", blessing = true, also = { 25898 } }, -- Kings
+        -- Kings (10% stats) is worth less than Might's flat attack power or Wisdom's
+        -- mana while leveling, so by default it goes to whoever already has the
+        -- blessing that suits them (from another Paladin), or when you don't know it.
+        { id = 20217, who = "any", blessing = true, last = true, also = { 25898 } }, -- Kings
         -- Might stands in for Wisdom (better than nothing) while you don't know Wisdom
         {
             id = 19740,
@@ -151,16 +155,25 @@ end
 -- range). `known` maps a buff's rank 1 ID to the ranks you know, lowest level first.
 -- First the buffs that suit them. Then, with onlySuitable on, only a stand-in for a
 -- suitable buff you don't know yet (Might on a caster before you learn Wisdom); with
--- it off, any buff of yours they lack.
-function Logic.candidates(class, unit, known, onlySuitable)
-    local byID = {}
+-- it off, any buff of yours they lack. kingsFirst: keep `last` buffs (Kings) in
+-- their place at the front instead of moving them behind the others.
+function Logic.candidates(class, unit, known, onlySuitable, kingsFirst)
+    local byID, order, later = {}, {}, {}
     for _, entry in ipairs(Logic.BUFFS[class] or {}) do
         byID[entry.id] = entry
+        if entry.last and not kingsFirst then
+            later[#later + 1] = entry
+        else
+            order[#order + 1] = entry
+        end
+    end
+    for _, entry in ipairs(later) do
+        order[#order + 1] = entry
     end
     local out = {}
     local blessed = hasMyBlessing(unit)
     for pass = 1, 2 do
-        for _, entry in ipairs(Logic.BUFFS[class] or {}) do
+        for _, entry in ipairs(order) do
             local suits = Logic.fits(entry, unit)
             local wanted
             if pass == 1 then

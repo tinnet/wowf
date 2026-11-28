@@ -42,11 +42,11 @@ local function knows(...)
 end
 
 -- the first choice's ID (what the button casts), or nil
-local function first(class, target, known, onlySuitable)
+local function first(class, target, known, onlySuitable, kingsFirst)
     if onlySuitable == nil then
         onlySuitable = true
     end
-    local options = Logic.candidates(class, target, known, onlySuitable)
+    local options = Logic.candidates(class, target, known, onlySuitable, kingsFirst)
     return options[1] and options[1].id
 end
 
@@ -54,8 +54,21 @@ describe("Paladin blessings", function()
     local all = knows(KINGS, MIGHT, WISDOM)
     local noKings = knows(MIGHT, WISDOM)
 
-    it("gives Kings first when known", function()
-        assert.equal(KINGS, first("PALADIN", unit("MAGE"), all))
+    it("gives Kings first only with 'Kings first' on", function()
+        assert.equal(KINGS, first("PALADIN", unit("MAGE"), all, true, true))
+        assert.equal(KINGS, first("PALADIN", unit("PALADIN", { isMe = true }), all, true, true))
+        assert.equal(WISDOM, first("PALADIN", unit("MAGE"), all))
+        assert.equal(MIGHT, first("PALADIN", unit("PALADIN", { isMe = true }), all))
+    end)
+
+    it("gives Kings to who already has the blessing that suits them", function()
+        assert.equal(KINGS, first("PALADIN", unit("WARRIOR", { has = { MIGHT } }), all))
+        assert.equal(KINGS, first("PALADIN", unit("MAGE", { has = { WISDOM } }), all))
+        assert.equal(MIGHT, first("PALADIN", unit("WARRIOR", { has = { KINGS } }), all, true, true))
+    end)
+
+    it("gives a caster Kings rather than Might while you don't know Wisdom", function()
+        assert.equal(KINGS, first("PALADIN", unit("MAGE"), knows(KINGS, MIGHT)))
     end)
 
     it("gives Might to Warriors, Rogues and Paladins", function()

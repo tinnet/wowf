@@ -122,7 +122,8 @@ end
 -- The rank to cast on the unit, or nil. Second return: true when it lacks something
 -- of yours but is out of range for all of it.
 local function pickFor(unit, isMe)
-    local options = Logic.candidates(playerClass, readUnit(unit, isMe), ranks, db.onlySuitable)
+    local options =
+        Logic.candidates(playerClass, readUnit(unit, isMe), ranks, db.onlySuitable, db.kingsFirst)
     for _, rank in ipairs(options) do
         if isMe or inRange(rank.id, unit) then
             return rank
@@ -281,7 +282,8 @@ local function pick()
                 and not ns.skip[b.guid]
                 and not plain(UnitTokenFromGUID(b.guid))
             then
-                local rank = Logic.candidates(playerClass, b.seen, ranks, db.onlySuitable)[1]
+                local rank =
+                    Logic.candidates(playerClass, b.seen, ranks, db.onlySuitable, db.kingsFirst)[1]
                 if rank then
                     return {
                         rank = rank,
@@ -602,6 +604,19 @@ local function registerSettings()
             .. "Off: once they have what suits them, give them anything else of yours they "
             .. "lack, e.g. Arcane Intellect on a Warrior passing by."
     )
+    if select(2, UnitClass("player")) == "PALADIN" then
+        checkbox(
+            "KINDHANDS_KINGS_FIRST",
+            "kingsFirst",
+            "Blessing of Kings first",
+            false,
+            "On: Kings to everyone first; Might or Wisdom to who already has Kings from "
+                .. "another Paladin. "
+                .. "Off: Might for melee (you too), Wisdom for casters; Kings for who already "
+                .. "has that from another Paladin, or before you know it. Might's flat attack "
+                .. "power beats Kings' 10% stats for melee at almost every level."
+        )
+    end
     checkbox(
         "KINDHANDS_BUFF_SELF",
         "buffSelf",
