@@ -77,10 +77,34 @@ local function seed()
     end
 end
 
+local stale = false -- missed changes while the payload was secret (combat)
+
+local function secret(value)
+    return issecretvalue and issecretvalue(value) or false
+end
+
 local function onAura(info)
+    -- In combat the payload's fields are secret and can't even be tested (Lua error,
+    -- seen 2026-11-28). Nobody gets noticed then anyway (sourceUnit is secret too);
+    -- start over from what's there at the next readable update.
+    if
+        secret(info.isFullUpdate)
+        or secret(info.addedAuras)
+        or secret(info.updatedAuraInstanceIDs)
+        or secret(info.removedAuraInstanceIDs)
+    then
+        stale = true
+        return
+    end
     if info.isFullUpdate then
         seed() -- don't know what changed; everything already there counts as old
         return
+    end
+    if stale then
+        -- expirations from before the fight are out of date; this update's own
+        -- additions still count below
+        stale = false
+        seed()
     end
     if not (ns.db and ns.db.buffBuffers) then
         return

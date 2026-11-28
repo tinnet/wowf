@@ -14,7 +14,10 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   (`ADDON_ACTION_BLOCKED: SpaceFish tried to call the protected function SetCVar()`, caught
   by Forever++'s ErrorCatcher, 2026-11-22). Defer CVar changes to `PLAYER_REGEN_ENABLED`.
 - Some API returns are secret values (`issecretvalue`), e.g. `UnitInRange` always,
-  auras in combat. Use `C_Spell.IsSpellInRange(spell, unit)` for range checks.
+  auras in combat. In combat even `UNIT_AURA`'s payload is: `info.isFullUpdate` is a secret
+  boolean and `info.addedAuras` a secret table, and just testing them (`if
+  info.isFullUpdate`) is a Lua error (KindHands, Forever++ ErrorCatcher, 2026-11-28).
+  Check fields with `issecretvalue` before touching them. Use `C_Spell.IsSpellInRange(spell, unit)` for range checks.
 - Vendors have a Sell Junk button; addons can call `C_MerchantFrame.SellAllJunkItems()`
   (check `C_MerchantFrame.IsSellAllJunkEnabled()`).
 - Settings panel (`Settings.RegisterVerticalLayoutCategory`, `RegisterAddOnSetting`,
