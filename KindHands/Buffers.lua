@@ -12,13 +12,13 @@ local plain = ns.plain
 local MIN_DURATION = 60 -- seconds; shorter auras (Renew, shields, procs) aren't buffs
 local KEEP = 300 -- seconds a buffer stays on the list after their last buff
 
--- guid -> { guid, name, fullName, at, seen, gone }. seen: them as readUnit read them
+-- guid -> { guid, name, targetName, at, seen, gone }. seen: them as readUnit read them
 -- when they buffed you (for buffing back by name). gone: a by-name press couldn't
 -- target them; skipped until the game has a unit for them again or they buff again.
 local buffers = {}
 local expires = {} -- auraInstanceID -> expirationTime, to notice rebuffs (refreshes)
 local sent = {} -- castGUID -> spellID of your by-name casts, until they land
-local castAt -- GetTime() of the last by-name press, until its cast shows up
+local pending -- the last by-name press: { at, name, targetName, guid, buffer }, until its cast shows up
 
 -- Buffers still worth a look, most recent first.
 function ns.buffers()
@@ -47,15 +47,14 @@ local function noticed(aura)
         return -- nobody the game named, your own, or an NPC
     end
     local guid = plain(UnitGUID(source))
-    local who, realm = UnitName(source)
-    who, realm = plain(who), plain(realm)
+    local who = plain(UnitName(source))
     if not (guid and who) then
         return
     end
     buffers[guid] = {
         guid = guid,
         name = who,
-        fullName = (realm and realm ~= "") and (who .. "-" .. realm) or who,
+        targetName = ns.targetName(source),
         at = GetTime(),
         -- what they have and their level now, for buffing back once the game has
         -- no unit for them any more
@@ -111,7 +110,7 @@ end
 
 local function named(target)
     for _, b in pairs(buffers) do
-        if target == b.name or target == b.fullName then
+        if target == b.name or target == b.targetName then
             return b
         end
     end
@@ -123,9 +122,11 @@ events:SetScript("OnEvent", function(_, event, _, a, b, c)
         onAura(a)
     elseif event == "UNIT_SPELLCAST_SENT" then
         local target, castGUID, spellID = plain(a), plain(b), plain(c)
+        if pending and target and (target == pending.name or target == pending.targetName) then
+            pending = nil -- the by-name cast did go out
+        end
         if castGUID and target and named(target) then
             sent[castGUID] = { buffer = named(target), spellID = spellID }
-            castAt = nil -- the by-name cast did go out
         end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         -- Your buff on them landed: count it as theirs, so the next by-name press
@@ -145,16 +146,21 @@ events:RegisterUnitEvent("UNIT_AURA", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 
--- After a by-name press: a by-name cast that went out shows as UNIT_SPELLCAST_SENT
--- (clearing castAt); a moment without one means they weren't there to target.
-function ns.afterByName(buffer)
+-- After a by-name press: a cast that went out shows as UNIT_SPELLCAST_SENT naming
+-- them (clearing `pending`); a moment without one means /target didn't find them.
+-- Then they're skipped for a while, so the button moves on to someone else.
+-- who: { guid, name, targetName, buffer }
+function ns.afterByName(who)
     local at = GetTime()
-    castAt = at
+    pending = { at = at, name = who.name, targetName = who.targetName }
     C_Timer.After(0.5, function()
-        if castAt == at then
-            castAt = nil
-            buffer.gone = true
-            ns.say(("couldn't target %s: not nearby?"):format(buffer.name))
+        if pending and pending.at == at then
+            pending = nil
+            if who.buffer then
+                who.buffer.gone = true
+            end
+            ns.skip[who.guid] = GetTime() + 30
+            ns.say(("couldn't target %s: not nearby?"):format(who.name))
         end
     end)
 end

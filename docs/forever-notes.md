@@ -48,6 +48,13 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   returns the name (`/run` checked, 2026-11-23); calling `SendMailFrame_Update()` by hand
   doesn't fill it either. Reported: https://github.com/ClassicWoWCommunity/forever-bugs/issues/575
   and the Blizzard forums. SubjectToChange works around it.
+- A secure button with `type` "spell" and `unit` set to a nameplate token (KindHands'
+  leveling mode, also mouseover/softfriend) does nothing when clicked, no error (seen by the
+  player, 2026-11-28). Party units and your target work. Manners says `[@nameplateN]` and
+  `[@Name]` for non-group players don't resolve either and uses `/target Name`, `/cast`,
+  `/targetlasttarget`; it also says `UnitName`'s second return on Forever is a surname,
+  joined with a space for `/target` (Manners 1.13.1 `Prompt/Macro.lua`, `Core.lua`; the
+  surname part not checked by us).
 - Secure action buttons honor the `useOnKeyDown` attribute; with it `false` and
   `RegisterForClicks("AnyUp")`, key bindings and `/click Button` both fire once.
 

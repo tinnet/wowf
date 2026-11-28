@@ -144,6 +144,33 @@ local function strangerOK(unit)
     return UnitIsPlayer(unit) and not (UnitIsPVP(unit) and not UnitIsPVP("player"))
 end
 
+-- The name a /target line finds them by. On Forever UnitName's second return is a
+-- surname, joined with a space (Manners' Core.lua, JoinName; not checked by us).
+function ns.targetName(unit)
+    local rawName, rawSecond = UnitName(unit)
+    local name, second = plain(rawName), plain(rawSecond)
+    if name and second and second ~= "" then
+        return name .. " " .. second
+    end
+    return name
+end
+
+-- guid -> GetTime() until which a by-name press couldn't find them (Buffers.lua)
+ns.skip = {}
+-- Who the button showed last from "nearby", tried first while they still lack a buff,
+-- so a busy street doesn't make it jump between people.
+local stickyGUID
+
+-- Group, target and you are cast on by unit. Anyone else (a nameplate, mouseover,
+-- soft target) by name: the game doesn't resolve those units for a cast on Forever
+-- (clicking did nothing; Manners' Prompt/Macro.lua says the same).
+local function castByUnit(unit)
+    return unit == "player"
+        or unit == "target"
+        or unit:match("^party%d") ~= nil
+        or unit:match("^raid%d") ~= nil
+end
+
 local function prepare()
     ranks = ranks or buildRanks()
     watchedNames = watchedNames or buildWatchedNames()
@@ -178,21 +205,39 @@ local function sources()
         end
     end
     if db.leveling then
-        add("mouseover", "nearby", false, true)
-        add("softfriend", "nearby", false, true)
+        local sticky = stickyGUID and plain(UnitTokenFromGUID(stickyGUID))
+        if sticky then
+            add(sticky, "nearby", false, true)
+        end
+        -- nameplates in a fixed order (pairs' order changes as plates come and go)
+        local sorted = {}
         for unit in pairs(plates) do
+            sorted[#sorted + 1] = unit
+        end
+        table.sort(sorted, function(a, b)
+            return (tonumber(a:match("%d+")) or 0) < (tonumber(b:match("%d+")) or 0)
+        end)
+        for _, unit in ipairs(sorted) do
             add(unit, "nearby", false, true)
         end
+        add("softfriend", "nearby", false, true)
+        add("mouseover", "nearby", false, true)
     end
     return list
 end
 
--- What the next press casts: { rank, unit, who, class, why } or { rank, byName =
--- buffer, ... }; or nil and the names of those who lack something of yours but are
+-- What the next press casts: { rank, unit, guid, who, targetName, class, why, byName,
+-- buffer }, byName = cast by a /target macro (no usable unit; buffer: someone who
+-- buffed you, without any unit); or nil and the names of those who lack something of yours but are
 -- out of range.
 local function pick()
     prepare()
-    local far, done = {}, {}
+    local far, done, now = {}, {}, GetTime()
+    for guid, untilAt in pairs(ns.skip) do
+        if untilAt < now then
+            ns.skip[guid] = nil
+        end
+    end
     for _, s in ipairs(sources()) do
         local unit = s.unit
         local isMe = unit == "player"
@@ -202,17 +247,23 @@ local function pick()
             and not done[guid]
             and (isMe or not UnitIsUnit(unit, "player"))
             and canBuff(unit)
-            and (not s.stranger or strangerOK(unit))
+            and (not s.stranger or strangerOK(unit) and not ns.skip[guid])
         then
             done[guid] = true
             local rank, tooFar = pickFor(unit, isMe)
             if rank then
+                if s.why == "nearby" then
+                    stickyGUID = guid
+                end
                 return {
                     rank = rank,
                     unit = unit,
+                    guid = guid,
                     who = UnitName(unit),
+                    targetName = ns.targetName(unit),
                     class = plain(select(2, UnitClass(unit))),
                     why = s.why,
+                    byName = not castByUnit(unit),
                 }
             elseif tooFar and s.report then
                 far[#far + 1] = UnitName(unit) or unit
@@ -224,13 +275,21 @@ local function pick()
     -- would leave in place with the cast aimed at it.
     if db.buffBuffers and not UnitExists("target") then
         for _, b in ipairs(ns.buffers()) do
-            if not b.gone and b.seen and not plain(UnitTokenFromGUID(b.guid)) then
+            if
+                not b.gone
+                and b.seen
+                and not ns.skip[b.guid]
+                and not plain(UnitTokenFromGUID(b.guid))
+            then
                 local rank = Logic.candidates(playerClass, b.seen, ranks, db.onlySuitable)[1]
                 if rank then
                     return {
                         rank = rank,
-                        byName = b,
+                        byName = true,
+                        buffer = b,
+                        guid = b.guid,
                         who = b.name,
+                        targetName = b.targetName,
                         class = b.seen.class,
                         why = "buffed you",
                     }
@@ -369,12 +428,15 @@ button:SetScript("PreClick", function(self)
     if not choice then
         say(nothingToCast(far))
     elseif choice.byName then
+        -- Manners' shape, the one it found to work on Forever: /target, a plain
+        -- /cast (no [@...] conditionals), then hand your target back.
         self:SetAttribute("type", "macro")
         self:SetAttribute(
             "macrotext",
-            ("/targetexact %s\n/cast [@target,help,nodead] %s\n/cleartarget"):format(
-                choice.byName.fullName,
-                castName(choice.rank.id)
+            ("/target %s\n/cast %s\n%s"):format(
+                choice.targetName or choice.who,
+                castName(choice.rank.id),
+                UnitExists("target") and "/targetlasttarget" or "/cleartarget"
             )
         )
     else
@@ -392,7 +454,13 @@ button:SetScript("PostClick", function(self)
     end
     self:SetAttribute("type", nil)
     if self.pressed and self.pressed.byName then
-        ns.afterByName(self.pressed.byName)
+        local c = self.pressed
+        ns.afterByName({
+            guid = c.guid,
+            name = c.who,
+            targetName = c.targetName,
+            buffer = c.buffer,
+        })
     end
     self.pressed = nil
 end)
@@ -416,7 +484,12 @@ button:SetScript("OnEnter", function(self)
     GameTooltip:AddLine(describe(current))
     GameTooltip:AddLine(("on %s (%s)"):format(current.who or "?", current.why), 1, 1, 1)
     if current.byName then
-        GameTooltip:AddLine("No unit for them right now: targets them by name.", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine(
+            "Targets them by name for the cast, then gives your target back.",
+            0.7,
+            0.7,
+            0.7
+        )
     end
     GameTooltip:AddLine("Right-drag to move.", 0.7, 0.7, 0.7)
     GameTooltip:Show()
