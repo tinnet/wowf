@@ -17,7 +17,12 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   auras in combat. In combat even `UNIT_AURA`'s payload is: `info.isFullUpdate` is a secret
   boolean and `info.addedAuras` a secret table, and just testing them (`if
   info.isFullUpdate`) is a Lua error (KindHands, Forever++ ErrorCatcher, 2026-11-28).
-  Check fields with `issecretvalue` before touching them. Use `C_Spell.IsSpellInRange(spell, unit)` for range checks.
+  Check fields with `issecretvalue` before touching them. Reading a secret aura with
+  `C_UnitAuras.GetAuraDataByIndex` doesn't return secret values, it errors ("Auras cannot
+  be accessed when secret while tainted by '<Addon>'"), e.g. on a party member who is in
+  combat while you aren't (KindHands, ErrorCatcher, 2026-11-29). Ask
+  `C_Secrets.ShouldUnitAuraIndexBeSecret(unit, i, filter)` /
+  `ShouldUnitAuraInstanceBeSecret` first. Use `C_Spell.IsSpellInRange(spell, unit)` for range checks.
 - Vendors have a Sell Junk button; addons can call `C_MerchantFrame.SellAllJunkItems()`
   (check `C_MerchantFrame.IsSellAllJunkEnabled()`).
 - Settings panel (`Settings.RegisterVerticalLayoutCategory`, `RegisterAddOnSetting`,

@@ -84,9 +84,16 @@ local function buildWatchedNames()
     return names
 end
 
--- The unit as plain data for Logic (see the field list there). Walks all buffs
--- instead of looking up by name: a name lookup returns only one of two same-named
--- auras (two Paladins' Wisdom), which could hide yours.
+-- Reading a secret aura (someone in combat, even while you aren't) is a Lua error,
+-- "Auras cannot be accessed when secret", not a secret value (2026-11-29).
+local function auraSecret(unit, i)
+    return C_Secrets and C_Secrets.ShouldUnitAuraIndexBeSecret(unit, i, "HELPFUL")
+end
+
+-- The unit as plain data for Logic (see the field list there), or nil while its
+-- auras are secret. Walks all buffs instead of looking up by name: a name lookup
+-- returns only one of two same-named auras (two Paladins' Wisdom), which could hide
+-- yours.
 local function readUnit(unit, isMe)
     local data = {
         class = plain(select(2, UnitClass(unit))),
@@ -97,6 +104,9 @@ local function readUnit(unit, isMe)
         mine = {},
     }
     for i = 1, 40 do
+        if auraSecret(unit, i) then
+            return nil
+        end
         local aura = C_UnitAuras.GetAuraDataByIndex(unit, i, "HELPFUL")
         if not aura then
             break
@@ -143,7 +153,11 @@ local function withRefused(data, guid)
 end
 
 local function pickFor(unit, isMe)
-    local data = withRefused(readUnit(unit, isMe), plain(UnitGUID(unit)))
+    local data = readUnit(unit, isMe)
+    if not data then
+        return nil -- can't see their buffs right now
+    end
+    data = withRefused(data, plain(UnitGUID(unit)))
     local options = Logic.candidates(playerClass, data, ranks, db.onlySuitable, db.kingsFirst)
     for _, rank in ipairs(options) do
         if isMe or inRange(rank.id, unit) then

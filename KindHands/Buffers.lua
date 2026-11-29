@@ -62,10 +62,16 @@ local function noticed(aura)
     }
 end
 
+local stale = false -- missed changes while the payload or auras were secret (combat)
+
 -- Remembers every aura's expiration, so a rebuff (same aura, later expiration) is seen.
 local function seed()
     wipe(expires)
     for i = 1, 40 do
+        if C_Secrets and C_Secrets.ShouldUnitAuraIndexBeSecret("player", i, "HELPFUL") then
+            stale = true -- try again at the next readable update
+            return
+        end
         local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
         if not aura then
             break
@@ -76,8 +82,6 @@ local function seed()
         end
     end
 end
-
-local stale = false -- missed changes while the payload was secret (combat)
 
 local function secret(value)
     return issecretvalue and issecretvalue(value) or false
@@ -117,7 +121,8 @@ local function onAura(info)
         noticed(aura)
     end
     for _, id in ipairs(info.updatedAuraInstanceIDs or {}) do
-        local aura = C_UnitAuras.GetAuraDataByAuraInstanceID("player", id)
+        local aura = not (C_Secrets and C_Secrets.ShouldUnitAuraInstanceBeSecret("player", id))
+            and C_UnitAuras.GetAuraDataByAuraInstanceID("player", id)
         local ends = aura and plain(aura.expirationTime)
         if ends then
             local before = expires[id]
