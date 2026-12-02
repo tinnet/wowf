@@ -478,6 +478,13 @@ button:SetScript("PreClick", function(self)
     if not choice then
         say(nothingToCast(far))
     elseif choice.byName then
+        -- before the click: the macro's cast fires UNIT_SPELLCAST_SENT right away
+        ns.beforeByName({
+            guid = choice.guid,
+            name = choice.who,
+            targetName = choice.targetName,
+            buffer = choice.buffer,
+        })
         -- Manners' shape, the one it found to work on Forever: /target, a plain
         -- /cast (no [@...] conditionals), then hand your target back.
         self:SetAttribute("type", "macro")
@@ -509,12 +516,7 @@ button:SetScript("PostClick", function(self)
         lastPress = { guid = c.guid, id = ns.watchedID(c.rank.id), at = GetTime() }
     end
     if c and c.byName then
-        ns.afterByName({
-            guid = c.guid,
-            name = c.who,
-            targetName = c.targetName,
-            buffer = c.buffer,
-        })
+        ns.afterByName()
     end
     self.pressed = nil
 end)

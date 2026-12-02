@@ -18,7 +18,7 @@ local KEEP = 300 -- seconds a buffer stays on the list after their last buff
 local buffers = {}
 local expires = {} -- auraInstanceID -> expirationTime, to notice rebuffs (refreshes)
 local sent = {} -- castGUID -> spellID of your by-name casts, until they land
-local pending -- the last by-name press: { at, name, targetName, guid, buffer }, until its cast shows up
+local pending -- the last by-name press: { at, name, targetName, guid, buffer, sent }
 
 -- Buffers still worth a look, most recent first.
 function ns.buffers()
@@ -151,8 +151,14 @@ events:SetScript("OnEvent", function(_, event, _, a, b, c)
         onAura(a)
     elseif event == "UNIT_SPELLCAST_SENT" then
         local target, castGUID, spellID = plain(a), plain(b), plain(c)
-        if pending and target and (target == pending.name or target == pending.targetName) then
-            pending = nil -- the by-name cast did go out
+        if
+            pending
+            and (
+                plain(UnitGUID("target")) == pending.guid -- mid-macro, they're the target
+                or target and (target == pending.name or target == pending.targetName)
+            )
+        then
+            pending.sent = true -- the by-name cast did go out
         end
         if castGUID and target and named(target) then
             sent[castGUID] = { buffer = named(target), spellID = spellID }
@@ -175,21 +181,33 @@ events:RegisterUnitEvent("UNIT_AURA", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 
--- After a by-name press: a cast that went out shows as UNIT_SPELLCAST_SENT naming
--- them (clearing `pending`); a moment without one means /target didn't find them.
--- Then they're skipped for a while, so the button moves on to someone else.
+-- A by-name press, armed in PreClick: the macro's cast fires UNIT_SPELLCAST_SENT
+-- during the click itself (a synchronous event), which marks `pending.sent`.
 -- who: { guid, name, targetName, buffer }
-function ns.afterByName(who)
-    local at = GetTime()
-    pending = { at = at, name = who.name, targetName = who.targetName }
+function ns.beforeByName(who)
+    who.at = GetTime()
+    pending = who
+end
+
+-- After the click: no cast went out means /target didn't find them. Then they're
+-- skipped for a while, so the button moves on to someone else.
+function ns.afterByName()
+    local who = pending
+    if not who then
+        return
+    end
     C_Timer.After(0.5, function()
-        if pending and pending.at == at then
-            pending = nil
-            if who.buffer then
-                who.buffer.gone = true
-            end
-            ns.skip[who.guid] = GetTime() + 30
-            ns.say(("couldn't target %s: not nearby?"):format(who.targetName or who.name))
+        if pending ~= who then
+            return -- another press since
         end
+        pending = nil
+        if who.sent then
+            return
+        end
+        if who.buffer then
+            who.buffer.gone = true
+        end
+        ns.skip[who.guid] = GetTime() + 30
+        ns.say(("couldn't target %s: not nearby?"):format(who.targetName or who.name))
     end)
 end
