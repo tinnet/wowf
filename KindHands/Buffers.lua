@@ -189,7 +189,7 @@ function ns.afterByName(who)
                 who.buffer.gone = true
             end
             ns.skip[who.guid] = GetTime() + 30
-            ns.say(("couldn't target %s: not nearby?"):format(who.name))
+            ns.say(("couldn't target %s: not nearby?"):format(who.targetName or who.name))
         end
     end)
 end

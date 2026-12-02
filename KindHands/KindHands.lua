@@ -186,9 +186,18 @@ end
 -- The name a /target line finds them by. On Forever UnitName's second return is a
 -- surname, joined with a space (Manners' Core.lua, JoinName; not checked by us).
 function ns.targetName(unit)
-    local rawName, rawSecond = UnitName(unit)
-    local name, second = plain(rawName), plain(rawSecond)
-    if name and second and second ~= "" then
+    -- UnitNameUnmodified, as Blizzard's own NameUtil.GetUnmodifiedUnitFullName: the
+    -- surname vanished from UnitName on 2026-12-01 (`/target Alphonze` for "Alphonze
+    -- Elric" found nobody), maybe with a surname display setting.
+    local name, second
+    for _, get in ipairs({ UnitNameUnmodified, UnitName }) do
+        local rawName, rawSecond = get(unit)
+        name, second = plain(rawName), plain(rawSecond)
+        if name and (name:find(" ", 1, true) or second and second ~= "") then
+            break
+        end
+    end
+    if name and second and second ~= "" and not name:find(" ", 1, true) then
         return name .. " " .. second
     end
     return name

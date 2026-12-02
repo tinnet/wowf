@@ -62,7 +62,10 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   `[@Name]` for non-group players don't resolve either and uses `/target Name`, `/cast`,
   `/targetlasttarget`; it also says `UnitName`'s second return on Forever is a surname,
   joined with a space for `/target` (Manners 1.13.1 `Prompt/Macro.lua`, `Core.lua`; the
-  surname part not checked by us).
+  surname part not checked by us). On 2026-12-01 (build 71139) `/target Alphonze` didn't
+  find "Alphonze Elric": the full name is needed, and `UnitName` apparently no longer gave
+  the surname. `UnitNameUnmodified("target")` returns `"Alphonze", "Elric"` (`/dump`,
+  2026-12-01); Blizzard builds full names from it too (`NameUtil.GetUnmodifiedUnitFullName`).
 - Secure action buttons honor the `useOnKeyDown` attribute; with it `false` and
   `RegisterForClicks("AnyUp")`, key bindings and `/click Button` both fire once.
 
