@@ -221,7 +221,7 @@ it's a loop with table lookups.
 **What we won't do:**
 
 - We won't use the full dump (`ReplicateItems`). It's limited to once per 15 minutes,
-  it's 200k rows, and it gets in the way of BargainBin and RichPeopleBoatMoney.
+  it's 200k rows, and it gets in the way of BargainBin.
 - We won't keep track of other addons' browse searches. Auctionator does record our
   results as prices; that's harmless.
 

@@ -3,12 +3,12 @@
 -- A window next to the auction house, opened with the Bargains tab under it (like
 -- DustToDust's; opening one closes the other, since both sit in the same place).
 --
--- Full scan (the Full button, /rpbm scan, or Auctionator's slower scan mode): reads
--- every full auction house dump (C_AuctionHouse.ReplicateItems), compares each
--- auction's buyout with the item's vendor price times the stack size, and lists the
--- items that pay, best profit first. The server sends one only every 15 minutes per
--- account and ignores earlier requests, so the Full button counts down from the last
--- request this client saw (any addon's).
+-- Full scan (the Full button or Auctionator's slower scan mode): reads every full
+-- auction house dump (C_AuctionHouse.ReplicateItems), compares each auction's buyout
+-- with the item's vendor price times the stack size, and lists the items that pay, best
+-- profit first. The server sends one only every 15 minutes per account and ignores
+-- earlier requests, so the Full button counts down from the last request this client
+-- saw (any addon's).
 --
 -- Quick scan (the Quick button): the auction house's own search with no filters, which
 -- gives every item's cheapest price per unit, not every auction. It isn't limited to
@@ -331,8 +331,8 @@ local function onReplicateUpdate()
         C_Timer.NewTimer(math.max(0, math.min(QUIET, firstEvent + MAX_WAIT - now)), startReading)
 end
 
--- After every ReplicateItems call, whoever makes it (RichPeopleBoatMoney does the
--- same). A call the server refuses (within 15 minutes) never sends update events.
+-- After every ReplicateItems call, whoever makes it. A call the server refuses (within
+-- 15 minutes) never sends update events.
 hooksecurefunc(C_AuctionHouse, "ReplicateItems", function()
     if db then
         db.lastFullScan = time()

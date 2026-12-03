@@ -36,7 +36,8 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   indexes start at 0, and the buyout from `GetReplicateItemInfo` is for the whole stack.
   Auctionator's default full scan is the "summary" browse search, not this dump; its
   "alternate slower scan mode" option switches to the dump. Sources: our own
-  RichPeopleBoatMoney, and CraftProfit's comments (`AHAdapter.lua`, measured by its author).
+  RichPeopleBoatMoney (retired 2026-12-02), and CraftProfit's comments (`AHAdapter.lua`,
+  measured by its author).
   In the dump (2026-11-11): the seller (`owner`) is always empty, almost every auction is
   buyout-only (min bid and increment 0), and items the client hasn't loaded come back
   with quality -1 and no link (~14%), though item ID and prices are there.
@@ -55,7 +56,8 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   subject with its name, even with every addon disabled and though `GetSendMailItem(i)`
   returns the name (`/run` checked, 2026-11-23); calling `SendMailFrame_Update()` by hand
   doesn't fill it either. Reported: https://github.com/ClassicWoWCommunity/forever-bugs/issues/575
-  and the Blizzard forums. SubjectToChange works around it.
+  and the Blizzard forums. Fixed again by 2026-12-02 (seen by the player); our workaround,
+  SubjectToChange, was retired then.
 - A secure button with `type` "spell" and `unit` set to a nameplate token (KindHands'
   leveling mode, also mouseover/softfriend) does nothing when clicked, no error (seen by the
   player, 2026-11-28). Party units and your target work. Manners says `[@nameplateN]` and
