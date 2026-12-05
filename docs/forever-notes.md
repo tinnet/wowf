@@ -117,5 +117,7 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   are server-side, so they can't be datamined, only found in game (LibraryCard). Source:
   wago.tools DB2 CSVs for build 1.60.1.71309 (`wowf`), read 2026-12-05.
   Casting it away from one fails with "Requires Library." (LibraryCard, Westfall, 2026-12-05).
+  It worked in Stormwind at 51.7, 74.5 (map 1453; subzone "The Canals", not "Mage Quarter";
+  LibraryCard, 2026-12-05).
 - Classic spell IDs (rank 1) still name the same spells, e.g. 20217 Kings; names should
   still come from `C_Spell.GetSpellName` so other client languages work.
