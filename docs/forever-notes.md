@@ -110,5 +110,11 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   (ForeverDungeonJournal's saved GUIDs) and among NPCs in Stormwind's Trade District while
   standing on one layer (LayerCake saw 19 different C values within a minute, 2026-11-22).
   So the Classic trick (Nova World Buffs: C is the layer's zone ID) can't work here.
+- The mage spell Study (1302508, one Light Feather) needs spell focus 2309 "Library"
+  (`SpellCastingRequirements.RequiresSpellFocus`), the same mechanism as an Anvil or a Forge:
+  you must stand near a Library focus game object, not in a zone or subzone. Where those
+  objects are isn't in the client: `GameObjects.db2` only has doodads (type 5), and spawns
+  are server-side, so they can't be datamined, only found in game (LibraryCard). Source:
+  wago.tools DB2 CSVs for build 1.60.1.71309 (`wowf`), read 2026-12-05.
 - Classic spell IDs (rank 1) still name the same spells, e.g. 20217 Kings; names should
   still come from `C_Spell.GetSpellName` so other client languages work.
