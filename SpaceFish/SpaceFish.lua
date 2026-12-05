@@ -111,9 +111,21 @@ end
 ---------------------------------------------------------------------------
 -- Fishing pole swap (option "equipPole")
 ---------------------------------------------------------------------------
--- The weapons we took off are kept in db.savedWeapons until they're back on, so a
--- /reload or logout with the window open still gets them back at the next login.
+-- The weapons we took off are kept in db.poleSwaps (per character: SpaceFishDB is
+-- account-wide) until they're back on, so a /reload or logout with the window open still
+-- gets them back at the next login.
 local pendingOffHand -- off hand to equip once the main hand has landed
+-- a restore asked for before the pole had landed: done once it lands
+local restoreOnLanding
+
+local function getSaved()
+    return db.poleSwaps and db.poleSwaps[UnitGUID("player")]
+end
+
+local function setSaved(saved)
+    db.poleSwaps = db.poleSwaps or {}
+    db.poleSwaps[UnitGUID("player")] = saved
+end
 
 local function isPole(item)
     if not item then
@@ -155,8 +167,9 @@ local function updateLure()
     end
 end
 
-local function equipPole()
-    if not db.equipPole or poleDeclined or InCombatLockdown() or db.savedWeapons then
+-- quiet: don't say there's no pole (after a fight, the window was already open)
+local function equipPole(quiet)
+    if not db.equipPole or poleDeclined or InCombatLockdown() or getSaved() then
         return
     end
     if isPole(GetInventoryItemID("player", INVSLOT_MAINHAND)) then
@@ -164,24 +177,33 @@ local function equipPole()
     end
     local pole = Logic.bestPole(polesInBags())
     if not pole then
-        msg("no fishing pole in your bags.")
+        if not quiet then
+            msg("no fishing pole in your bags.")
+        end
         return
     end
-    db.savedWeapons = {
+    pendingOffHand, restoreOnLanding = nil, nil
+    setSaved({
         main = GetInventoryItemLink("player", INVSLOT_MAINHAND),
         off = GetInventoryItemLink("player", INVSLOT_OFFHAND),
         pole = pole.itemID,
-    }
+    })
     C_Item.EquipItemByName(pole.itemID, INVSLOT_MAINHAND)
 end
 
 local function restoreWeapons()
-    local saved = db.savedWeapons
+    local saved = getSaved()
     if not saved then
         return
     end
-    db.savedWeapons = nil
+    setSaved(nil)
     if GetInventoryItemID("player", INVSLOT_MAINHAND) ~= saved.pole then
+        if GetInventoryItemLink("player", INVSLOT_MAINHAND) == saved.main then
+            -- equipping is asynchronous: the pole hasn't landed yet, so put the weapons
+            -- back once it does (PLAYER_EQUIPMENT_CHANGED)
+            restoreOnLanding = saved
+            return
+        end
         -- they put something else on themselves; don't undo that
         poleDeclined = window and window:IsShown() or false
         return
@@ -199,7 +221,7 @@ end
 -- Opening equips the pole, closing (or a fight) puts the weapons back.
 local function syncPole()
     if window and window:IsShown() and not InCombatLockdown() then
-        equipPole()
+        equipPole(true)
     else
         restoreWeapons()
     end
@@ -496,6 +518,11 @@ events:SetScript("OnEvent", function(_, event, arg1, _, spellID)
             C_Timer.After(2, autoPlaceMinimapButton)
         end
         if db.savedWeapons then
+            -- 0.2.0 kept one account-wide entry; most likely this character's
+            setSaved(db.savedWeapons)
+            db.savedWeapons = nil
+        end
+        if getSaved() then
             -- logged out or reloaded with the pole on: put the weapons back once bags load
             C_Timer.After(2, syncPole)
         end
@@ -519,10 +546,25 @@ events:SetScript("OnEvent", function(_, event, arg1, _, spellID)
         applyBindings()
         syncPole()
     elseif event == "PLAYER_EQUIPMENT_CHANGED" then
-        if arg1 == INVSLOT_MAINHAND and pendingOffHand then
-            local off = pendingOffHand
-            pendingOffHand = nil
-            C_Item.EquipItemByName(off, INVSLOT_OFFHAND)
+        if arg1 == INVSLOT_MAINHAND then
+            local mainID = GetInventoryItemID("player", INVSLOT_MAINHAND)
+            if restoreOnLanding then
+                local saved = restoreOnLanding
+                restoreOnLanding = nil
+                if mainID == saved.pole then
+                    -- the pole landed after the window closed or a fight began
+                    setSaved(saved)
+                    restoreWeapons()
+                end
+            elseif pendingOffHand then
+                local off = pendingOffHand
+                pendingOffHand = nil
+                -- only once the weapon replaced the (two-handed) pole; if that equip
+                -- failed, a stale off hand would knock the next pole off
+                if not isPole(mainID) then
+                    C_Item.EquipItemByName(off, INVSLOT_OFFHAND)
+                end
+            end
         end
         updateLure()
     elseif event == "PLAYER_LOGOUT" then

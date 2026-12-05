@@ -65,6 +65,8 @@ local function record(ok)
     C_Timer.After(0.3, function()
         if lastErrorAt and math.abs(lastErrorAt - at) < 1 then
             rec.err = lastError
+            -- one error per failure: a quick second failure doesn't inherit it
+            lastError, lastErrorAt = nil, nil
         end
         say("Study failed at " .. where(rec) .. ": " .. (rec.err or "no error message") .. ".")
     end)
