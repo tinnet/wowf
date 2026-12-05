@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: LibraryCard
+## Notes: Mages: records where Study works and where it fails (with the game's error). /librarycard lists them.
+## Author: Martin Contento
+## Version: 0.1.0
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+## SavedVariables: LibraryCardDB
+
+Logic.lua
+LibraryCard.lua
