@@ -1,5 +1,7 @@
-local ADDON = ...
+local ADDON, ns = ...
+local Logic = ns.Logic
 local FISHING = C_Spell.GetSpellName(7620) or "Fishing"
+local FISHING_SKILL = 356 -- skill line ID
 
 -- Soft-target settings so "Interact with Target" picks up the bobber.
 -- Previous values are stored in SavedVariables and restored on close.
@@ -14,7 +16,10 @@ local fishing = false -- currently channeling Fishing
 local ticker
 
 local events = CreateFrame("Frame")
-local window, statusText, lureText
+local window, statusText, lureText, poleText
+local settingsCategory
+-- the player swapped weapons themselves while the window was open: leave theirs alone
+local poleDeclined = false
 
 local function isFishing(spellID)
     return spellID and C_Spell.GetSpellName(spellID) == FISHING
@@ -118,11 +123,154 @@ local function updateLure()
 end
 
 ---------------------------------------------------------------------------
+-- Fishing pole swap (option "equipPole")
+---------------------------------------------------------------------------
+-- The weapons we took off are kept in db.savedWeapons until they're back on, so a
+-- /reload or logout with the window open still gets them back at the next login.
+local pendingOffHand -- off hand to equip once the main hand has landed
+
+local function isPole(item)
+    if not item then
+        return false
+    end
+    local _, _, _, _, _, classID, subClassID = C_Item.GetItemInfoInstant(item)
+    return classID == Enum.ItemClass.Weapon and subClassID == Enum.ItemWeaponSubclass.Fishingpole
+end
+
+local function polesInBags()
+    local poles = {}
+    for bag = 0, NUM_BAG_SLOTS do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+            local itemID = C_Container.GetContainerItemID(bag, slot)
+            if itemID and isPole(itemID) then
+                poles[#poles + 1] = { itemID = itemID }
+            end
+        end
+    end
+    return poles
+end
+
+local function updatePoleText()
+    if not poleText then
+        return
+    end
+    poleText:SetShown(db.equipPole)
+    window:SetHeight(db.equipPole and 110 or 96)
+    if isPole(GetInventoryItemID("player", INVSLOT_MAINHAND)) then
+        poleText:SetText("Pole: |cff55ff55equipped|r")
+    else
+        poleText:SetText("Pole: |cffff5555not equipped|r")
+    end
+end
+
+local function equipPole()
+    if not db.equipPole or poleDeclined or InCombatLockdown() or db.savedWeapons then
+        return
+    end
+    if isPole(GetInventoryItemID("player", INVSLOT_MAINHAND)) then
+        return -- already holding one; nothing to put back later
+    end
+    local pole = Logic.bestPole(polesInBags())
+    if not pole then
+        msg("no fishing pole in your bags.")
+        return
+    end
+    db.savedWeapons = {
+        main = GetInventoryItemLink("player", INVSLOT_MAINHAND),
+        off = GetInventoryItemLink("player", INVSLOT_OFFHAND),
+        pole = pole.itemID,
+    }
+    C_Item.EquipItemByName(pole.itemID, INVSLOT_MAINHAND)
+end
+
+local function restoreWeapons()
+    local saved = db.savedWeapons
+    if not saved then
+        return
+    end
+    db.savedWeapons = nil
+    if GetInventoryItemID("player", INVSLOT_MAINHAND) ~= saved.pole then
+        -- they put something else on themselves; don't undo that
+        poleDeclined = window and window:IsShown() or false
+        return
+    end
+    if saved.main then
+        -- the off hand follows on PLAYER_EQUIPMENT_CHANGED, once the main hand is in
+        pendingOffHand = saved.off
+        C_Item.EquipItemByName(saved.main, INVSLOT_MAINHAND)
+    elseif saved.off then
+        C_Item.EquipItemByName(saved.off, INVSLOT_OFFHAND)
+    end
+    -- nothing was in the main hand: the pole stays on
+end
+
+-- Opening equips the pole, closing (or a fight) puts the weapons back.
+local function syncPole()
+    if window and window:IsShown() and not InCombatLockdown() then
+        equipPole()
+    else
+        restoreWeapons()
+    end
+end
+
+---------------------------------------------------------------------------
+-- Zone info (the "i" in the window's corner)
+---------------------------------------------------------------------------
+local function showZoneTooltip(owner)
+    local subzone = GetSubZoneText()
+    local where = {
+        mapID = C_Map.GetBestMapForUnit("player"),
+        instanceID = select(8, GetInstanceInfo()),
+        subzone = subzone,
+    }
+    local needed = Logic.needed(where)
+    -- C_SkillInfo is in Forever's API docs (SkillInfoDocumentation) but not in retail's,
+    -- so the annotations lack it.
+    ---@diagnostic disable-next-line: undefined-global
+    local skill = C_SkillInfo.GetSkillLineInfoByID(FISHING_SKILL)
+    local total = skill and skill.rank + skill.modifier
+
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    local zone = GetZoneText()
+    if subzone ~= "" and Logic.SUBZONES[subzone] then
+        zone = zone .. " - " .. subzone
+    end
+    GameTooltip:AddLine(zone ~= "" and zone or "Fishing here", 1, 1, 1)
+    if needed then
+        GameTooltip:AddDoubleLine("Fish without getaways at", needed, nil, nil, nil, 1, 1, 1)
+    else
+        GameTooltip:AddLine("No fishing level known for this zone.")
+    end
+    if skill then
+        local detail = skill.modifier ~= 0
+                and string.format(" |cff808080(%d %+d)|r", skill.rank, skill.modifier)
+            or ""
+        GameTooltip:AddDoubleLine("Your skill", total .. detail, nil, nil, nil, 1, 1, 1)
+    else
+        GameTooltip:AddLine("You haven't learned Fishing.", 1, 0.33, 0.33)
+    end
+    local verdict = Logic.verdict(total, needed)
+    if verdict == "ok" then
+        GameTooltip:AddLine("No fish get away here.", 0.33, 1, 0.33)
+    elseif verdict == "low" then
+        GameTooltip:AddLine("Some fish will get away.", 1, 0.5, 0.25)
+    end
+    GameTooltip:AddLine(
+        "Levels from a WoW Forever guide; not checked in game.",
+        0.5,
+        0.5,
+        0.5,
+        true
+    )
+    GameTooltip:Show()
+end
+
+---------------------------------------------------------------------------
 -- Window
 ---------------------------------------------------------------------------
 local function createWindow()
     window = CreateFrame("Frame", "SpaceFishWindow", UIParent, "BasicFrameTemplateWithInset")
-    window:SetSize(200, 96)
+    window:SetSize(216, 96)
     window:SetPoint(
         db.point or "CENTER",
         UIParent,
@@ -159,12 +307,28 @@ local function createWindow()
     lureText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     lureText:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -6)
 
+    poleText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    poleText:SetPoint("TOPLEFT", lureText, "BOTTOMLEFT", 0, -6)
+
+    local info = CreateFrame("Button", nil, window)
+    info:SetSize(18, 18)
+    info:SetPoint("TOPRIGHT", -10, -30)
+    info:SetNormalTexture("Interface\\common\\help-i")
+    info:SetHighlightTexture("Interface\\common\\help-i", "ADD")
+    info:SetScript("OnEnter", showZoneTooltip)
+    info:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
     window:SetScript("OnShow", function()
         -- already channeling (cast from an action bar): Space should reel in, not recast
         fishing = isFishing(select(8, UnitChannelInfo("player"))) or false
         applyCVars()
         applyBindings()
         updateLure()
+        poleDeclined = false
+        equipPole()
+        updatePoleText()
         ticker = C_Timer.NewTicker(1, updateLure)
     end)
     window:SetScript("OnHide", function()
@@ -174,14 +338,50 @@ local function createWindow()
         end
         applyBindings() -- clears them (window is hidden)
         restoreCVars()
+        restoreWeapons()
     end)
 
     -- Escape closes the window
     tinsert(UISpecialFrames, "SpaceFishWindow")
+    updatePoleText()
 end
 
 local function toggle()
     window:SetShown(not window:IsShown())
+end
+
+local function openSettings()
+    Settings.OpenToCategory(settingsCategory:GetID())
+end
+
+local function registerSettings()
+    settingsCategory = Settings.RegisterVerticalLayoutCategory("SpaceFish")
+    local equip = Settings.RegisterAddOnSetting(
+        settingsCategory,
+        "SPACEFISH_EQUIP_POLE",
+        "equipPole",
+        db,
+        Settings.VarType.Boolean,
+        "Equip fishing pole while the window is open",
+        false
+    )
+    Settings.CreateCheckbox(
+        settingsCategory,
+        equip,
+        "Opening the window puts on your best fishing pole; closing it, or a fight "
+            .. "starting, puts your weapons back."
+    )
+    equip:SetValueChangedCallback(function()
+        if window:IsShown() then
+            if db.equipPole then
+                equipPole()
+            else
+                restoreWeapons()
+            end
+        end
+        updatePoleText()
+    end)
+    Settings.RegisterAddOnCategory(settingsCategory)
 end
 
 ---------------------------------------------------------------------------
@@ -249,7 +449,7 @@ local function createMinimapButton()
     b:SetSize(31, 31)
     b:SetFrameStrata("MEDIUM")
     b:SetFrameLevel(8)
-    b:RegisterForClicks("LeftButtonUp")
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:RegisterForDrag("LeftButton")
     b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
@@ -282,11 +482,18 @@ local function createMinimapButton()
     b:SetScript("OnDragStop", function(self)
         self:SetScript("OnUpdate", nil)
     end)
-    b:SetScript("OnClick", toggle)
+    b:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then
+            openSettings()
+        else
+            toggle()
+        end
+    end)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("SpaceFish")
         GameTooltip:AddLine("Click to toggle the fishing window.", 1, 1, 1)
+        GameTooltip:AddLine("Right-click for options.", 0.7, 0.7, 0.7)
         GameTooltip:AddLine("Drag to move.", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
@@ -308,14 +515,22 @@ events:SetScript("OnEvent", function(_, event, arg1, _, spellID)
         end
         SpaceFishDB = SpaceFishDB or {}
         db = SpaceFishDB
+        if db.equipPole == nil then
+            db.equipPole = false
+        end
         restoreCVars() -- left over from a /reload or crash with the window open
         createWindow()
         createMinimapButton()
+        registerSettings()
         events:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_LOGIN" then
         if not db.minimapAngle then
             -- first run: wait for other addons to place their buttons, then avoid them
             C_Timer.After(2, autoPlaceMinimapButton)
+        end
+        if db.savedWeapons then
+            -- logged out or reloaded with the pole on: put the weapons back once bags load
+            C_Timer.After(2, syncPole)
         end
     elseif event == "UNIT_SPELLCAST_CHANNEL_START" then
         if isFishing(spellID) then
@@ -328,12 +543,21 @@ events:SetScript("OnEvent", function(_, event, arg1, _, spellID)
             applyBindings()
         end
     elseif event == "PLAYER_REGEN_DISABLED" then
-        -- last moment before combat lockdown: give Space back to jump
+        -- last moment before combat lockdown: give Space back to jump, weapons back on
         ClearOverrideBindings(events)
         setStatus()
+        restoreWeapons()
     elseif event == "PLAYER_REGEN_ENABLED" then
         syncCVars()
         applyBindings()
+        syncPole()
+    elseif event == "PLAYER_EQUIPMENT_CHANGED" then
+        if arg1 == INVSLOT_MAINHAND and pendingOffHand then
+            local off = pendingOffHand
+            pendingOffHand = nil
+            C_Item.EquipItemByName(off, INVSLOT_OFFHAND)
+        end
+        updatePoleText()
     elseif event == "PLAYER_LOGOUT" then
         restoreCVars() -- don't leave our soft-target settings behind
     end
@@ -346,6 +570,7 @@ events:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_LOGOUT")
+events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 
 -- also listed in the minimap's addon menu (AddonCompartmentFunc in the .toc)
 function SpaceFish_Toggle()
@@ -356,6 +581,8 @@ SLASH_SPACEFISH1 = "/spacefish"
 SlashCmdList.SPACEFISH = function(msg)
     if msg:lower():match("^%s*minimap") then
         autoPlaceMinimapButton() -- re-pick a free spot on the rim
+    elseif msg:lower():match("^%s*opt") then
+        openSettings()
     else
         toggle()
     end

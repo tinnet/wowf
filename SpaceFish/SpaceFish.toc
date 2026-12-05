@@ -2,9 +2,10 @@
 ## Title: SpaceFish
 ## Notes: While the window is open, Space casts Fishing and reels in. Shift+Space jumps.
 ## Author: Martin Contento
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: SpaceFishDB
 ## IconTexture: Interface\Icons\Trade_Fishing
 ## AddonCompartmentFunc: SpaceFish_Toggle
 
+Logic.lua
 SpaceFish.lua

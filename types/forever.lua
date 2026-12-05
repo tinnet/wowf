@@ -19,6 +19,10 @@ DEFAULT_CHAT_FRAME = {}
 ---@type integer
 INVSLOT_MAINHAND = 16
 
+--- Blizzard_FrameXMLBase/Constants.lua
+---@type integer
+INVSLOT_OFFHAND = 17
+
 --- Blizzard_Settings_Shared/Blizzard_Settings.lua (the Options panel API)
 ---@type table
 Settings = {}
