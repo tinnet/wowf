@@ -16,8 +16,7 @@ local fishing = false -- currently channeling Fishing
 local ticker
 
 local events = CreateFrame("Frame")
-local window, statusText, lureText, poleText
-local settingsCategory
+local window, statusText, lureText, poleCheck
 -- the player swapped weapons themselves while the window was open: leave theirs alone
 local poleDeclined = false
 
@@ -110,19 +109,6 @@ local function applyBindings()
 end
 
 ---------------------------------------------------------------------------
--- Lure status
----------------------------------------------------------------------------
-local function updateLure()
-    local enchant = C_PaperDollInfo.GetTemporaryEnchantmentInfo(INVSLOT_MAINHAND)
-    if enchant then
-        local s = math.floor(enchant.remainingTimeMs / 1000)
-        lureText:SetFormattedText("Lure: |cff55ff55%d:%02d|r", math.floor(s / 60), s % 60)
-    else
-        lureText:SetText("Lure: |cffff5555none|r")
-    end
-end
-
----------------------------------------------------------------------------
 -- Fishing pole swap (option "equipPole")
 ---------------------------------------------------------------------------
 -- The weapons we took off are kept in db.savedWeapons until they're back on, so a
@@ -150,16 +136,22 @@ local function polesInBags()
     return poles
 end
 
-local function updatePoleText()
-    if not poleText then
+-- Lure time left. A temporary enchant only counts as a lure on a pole: on a weapon
+-- it's a poison or sharpening stone.
+local function updateLure()
+    if not lureText then
         return
     end
-    poleText:SetShown(db.equipPole)
-    window:SetHeight(db.equipPole and 110 or 96)
-    if isPole(GetInventoryItemID("player", INVSLOT_MAINHAND)) then
-        poleText:SetText("Pole: |cff55ff55equipped|r")
+    if not isPole(GetInventoryItemID("player", INVSLOT_MAINHAND)) then
+        lureText:SetText("|cffff5555No fishing pole equipped|r")
+        return
+    end
+    local enchant = C_PaperDollInfo.GetTemporaryEnchantmentInfo(INVSLOT_MAINHAND)
+    if enchant then
+        local s = math.floor(enchant.remainingTimeMs / 1000)
+        lureText:SetFormattedText("Lure: |cff55ff55%d:%02d|r", math.floor(s / 60), s % 60)
     else
-        poleText:SetText("Pole: |cffff5555not equipped|r")
+        lureText:SetText("Lure: |cffff5555none|r")
     end
 end
 
@@ -233,35 +225,25 @@ local function showZoneTooltip(owner)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     local zone = GetZoneText()
     if subzone ~= "" and Logic.SUBZONES[subzone] then
-        zone = zone .. " - " .. subzone
+        zone = subzone
     end
-    GameTooltip:AddLine(zone ~= "" and zone or "Fishing here", 1, 1, 1)
+    GameTooltip:AddLine("Fishing in " .. (zone ~= "" and zone or "this zone"), 1, 1, 1)
     if needed then
-        GameTooltip:AddDoubleLine("Fish without getaways at", needed, nil, nil, nil, 1, 1, 1)
+        GameTooltip:AddDoubleLine("No getaways from", needed, nil, nil, nil, 1, 1, 1)
     else
-        GameTooltip:AddLine("No fishing level known for this zone.")
+        GameTooltip:AddLine("No level known for this zone.", 0.5, 0.5, 0.5)
     end
     if skill then
-        local detail = skill.modifier ~= 0
-                and string.format(" |cff808080(%d %+d)|r", skill.rank, skill.modifier)
-            or ""
-        GameTooltip:AddDoubleLine("Your skill", total .. detail, nil, nil, nil, 1, 1, 1)
+        -- green: nothing gets away; orange: some fish will
+        local color = ({ ok = "55ff55", low = "ff8040" })[Logic.verdict(total, needed)] or "ffffff"
+        local text = "|cff" .. color .. total .. "|r"
+        if skill.modifier ~= 0 then
+            text = string.format("|cff808080%d %+d =|r %s", skill.rank, skill.modifier, text)
+        end
+        GameTooltip:AddDoubleLine("Your skill", text)
     else
         GameTooltip:AddLine("You haven't learned Fishing.", 1, 0.33, 0.33)
     end
-    local verdict = Logic.verdict(total, needed)
-    if verdict == "ok" then
-        GameTooltip:AddLine("No fish get away here.", 0.33, 1, 0.33)
-    elseif verdict == "low" then
-        GameTooltip:AddLine("Some fish will get away.", 1, 0.5, 0.25)
-    end
-    GameTooltip:AddLine(
-        "Levels from a WoW Forever guide; not checked in game.",
-        0.5,
-        0.5,
-        0.5,
-        true
-    )
     GameTooltip:Show()
 end
 
@@ -270,7 +252,7 @@ end
 ---------------------------------------------------------------------------
 local function createWindow()
     window = CreateFrame("Frame", "SpaceFishWindow", UIParent, "BasicFrameTemplateWithInset")
-    window:SetSize(216, 96)
+    window:SetSize(216, 118)
     window:SetPoint(
         db.point or "CENTER",
         UIParent,
@@ -307,12 +289,41 @@ local function createWindow()
     lureText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     lureText:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -6)
 
-    poleText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    poleText:SetPoint("TOPLEFT", lureText, "BOTTOMLEFT", 0, -6)
+    poleCheck = CreateFrame("CheckButton", nil, window, "UICheckButtonTemplate")
+    poleCheck:SetSize(22, 22)
+    poleCheck:SetPoint("TOPLEFT", lureText, "BOTTOMLEFT", -4, -2)
+    poleCheck.Text:SetText("Swap to fishing pole")
+    poleCheck:SetChecked(db.equipPole)
+    poleCheck:SetScript("OnClick", function(self)
+        db.equipPole = self:GetChecked()
+        if db.equipPole then
+            poleDeclined = false
+            equipPole()
+        else
+            restoreWeapons()
+        end
+    end)
+    poleCheck:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Swap to fishing pole")
+        GameTooltip:AddLine(
+            "While this window is open, wear your best fishing pole. Closing it, "
+                .. "or a fight starting, puts your weapons back.",
+            1,
+            1,
+            1,
+            true
+        )
+        GameTooltip:Show()
+    end)
+    poleCheck:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
 
+    -- help-i has a lot of empty margin; Blizzard shows it at 28-30px too
     local info = CreateFrame("Button", nil, window)
-    info:SetSize(18, 18)
-    info:SetPoint("TOPRIGHT", -10, -30)
+    info:SetSize(28, 28)
+    info:SetPoint("TOPRIGHT", -6, -24)
     info:SetNormalTexture("Interface\\common\\help-i")
     info:SetHighlightTexture("Interface\\common\\help-i", "ADD")
     info:SetScript("OnEnter", showZoneTooltip)
@@ -328,7 +339,6 @@ local function createWindow()
         updateLure()
         poleDeclined = false
         equipPole()
-        updatePoleText()
         ticker = C_Timer.NewTicker(1, updateLure)
     end)
     window:SetScript("OnHide", function()
@@ -343,45 +353,10 @@ local function createWindow()
 
     -- Escape closes the window
     tinsert(UISpecialFrames, "SpaceFishWindow")
-    updatePoleText()
 end
 
 local function toggle()
     window:SetShown(not window:IsShown())
-end
-
-local function openSettings()
-    Settings.OpenToCategory(settingsCategory:GetID())
-end
-
-local function registerSettings()
-    settingsCategory = Settings.RegisterVerticalLayoutCategory("SpaceFish")
-    local equip = Settings.RegisterAddOnSetting(
-        settingsCategory,
-        "SPACEFISH_EQUIP_POLE",
-        "equipPole",
-        db,
-        Settings.VarType.Boolean,
-        "Equip fishing pole while the window is open",
-        false
-    )
-    Settings.CreateCheckbox(
-        settingsCategory,
-        equip,
-        "Opening the window puts on your best fishing pole; closing it, or a fight "
-            .. "starting, puts your weapons back."
-    )
-    equip:SetValueChangedCallback(function()
-        if window:IsShown() then
-            if db.equipPole then
-                equipPole()
-            else
-                restoreWeapons()
-            end
-        end
-        updatePoleText()
-    end)
-    Settings.RegisterAddOnCategory(settingsCategory)
 end
 
 ---------------------------------------------------------------------------
@@ -449,7 +424,7 @@ local function createMinimapButton()
     b:SetSize(31, 31)
     b:SetFrameStrata("MEDIUM")
     b:SetFrameLevel(8)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:RegisterForClicks("LeftButtonUp")
     b:RegisterForDrag("LeftButton")
     b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
@@ -482,18 +457,11 @@ local function createMinimapButton()
     b:SetScript("OnDragStop", function(self)
         self:SetScript("OnUpdate", nil)
     end)
-    b:SetScript("OnClick", function(_, button)
-        if button == "RightButton" then
-            openSettings()
-        else
-            toggle()
-        end
-    end)
+    b:SetScript("OnClick", toggle)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("SpaceFish")
         GameTooltip:AddLine("Click to toggle the fishing window.", 1, 1, 1)
-        GameTooltip:AddLine("Right-click for options.", 0.7, 0.7, 0.7)
         GameTooltip:AddLine("Drag to move.", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
@@ -521,7 +489,6 @@ events:SetScript("OnEvent", function(_, event, arg1, _, spellID)
         restoreCVars() -- left over from a /reload or crash with the window open
         createWindow()
         createMinimapButton()
-        registerSettings()
         events:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_LOGIN" then
         if not db.minimapAngle then
@@ -557,7 +524,7 @@ events:SetScript("OnEvent", function(_, event, arg1, _, spellID)
             pendingOffHand = nil
             C_Item.EquipItemByName(off, INVSLOT_OFFHAND)
         end
-        updatePoleText()
+        updateLure()
     elseif event == "PLAYER_LOGOUT" then
         restoreCVars() -- don't leave our soft-target settings behind
     end
@@ -581,8 +548,6 @@ SLASH_SPACEFISH1 = "/spacefish"
 SlashCmdList.SPACEFISH = function(msg)
     if msg:lower():match("^%s*minimap") then
         autoPlaceMinimapButton() -- re-pick a free spot on the rim
-    elseif msg:lower():match("^%s*opt") then
-        openSettings()
     else
         toggle()
     end
