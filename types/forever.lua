@@ -66,6 +66,14 @@ GameTooltip_Hide = nil
 --- Blizzard_ItemButton/Mainline/ItemButtonTemplate.lua
 ---@type function
 HandleModifiedItemClick = nil
+---@type function
+SetItemButtonTexture = nil
+---@type function
+SetItemButtonQuality = nil
+
+--- Blizzard_FrameXMLBase/Constants.lua (class token -> localized name)
+---@type table<string, string>
+LOCALIZED_CLASS_NAMES_MALE = {}
 
 --- Blizzard_AuctionHouseUI (load on demand: only once the auction house has opened)
 ---@type table

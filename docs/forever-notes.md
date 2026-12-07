@@ -121,3 +121,9 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   LibraryCard, 2026-12-05).
 - Classic spell IDs (rank 1) still name the same spells, e.g. 20217 Kings; names should
   still come from `C_Spell.GetSpellName` so other client languages work.
+- Forever characters have surnames, and `UnitFullName("player")` returns the surname as its
+  second value (where retail returns the realm). BagBrother keys Forever characters as
+  "Name Surname" under the ruleset ("PvE", "PvP", "RP-PvE", "Harcore" [sic]) instead of a
+  realm, and saves each one's equipped items in `BrotherBags[ruleset][owner].equip[1..19]`
+  (BagBrother 12.1.16 `core/api/owners.lua`, `core/features/caching.lua`, and our own
+  SavedVariables, 2026-12-07; DressCode reads it).
