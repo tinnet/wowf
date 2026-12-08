@@ -70,6 +70,10 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   2026-12-01); Blizzard builds full names from it too (`NameUtil.GetUnmodifiedUnitFullName`).
 - Secure action buttons honor the `useOnKeyDown` attribute; with it `false` and
   `RegisterForClicks("AnyUp")`, key bindings and `/click Button` both fire once.
+- `MuteSoundFile(fileID)` works although it isn't in the API docs. The spell fizzle sounds
+  (no game setting; "Enable Error Speech" only covers the voice lines) are file IDs
+  569772–569776 (FizzleHolyA, FireA, NatureA, FrostA, ShadowA; from Leatrix Plus 1.60.40
+  `Leatrix_Plus_Mute.lua`). Muting them silenced fizzles in game (NoFizzle, 2026-12-08).
 
 ## Settings players change
 
