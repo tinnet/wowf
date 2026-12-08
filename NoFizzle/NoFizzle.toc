@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: NoFizzle
+## Notes: Mutes the spell fizzle sounds (the ones that play when a cast fails). The game has no setting for them.
+## Author: Martin Contento
+## Version: 0.1.0
+## IconTexture: Interface\Icons\Spell_Nature_Purge
+
+NoFizzle.lua
