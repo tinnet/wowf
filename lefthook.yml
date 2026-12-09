@@ -9,7 +9,7 @@ pre-commit:
       run: mise exec -- stylua {staged_files}
       stage_fixed: true # re-stage what stylua changed instead of failing
     - name: check
-      glob: "*.{lua,toc}"
+      glob: "*.{lua,toc,xml}"
       run: mise exec -- just check
     - name: test
       glob: "*.lua"

@@ -49,14 +49,14 @@ your shell. If it isn't, run just itself with `mise exec -- just <recipe>`.
 | `just unlink` | Removes what `link` created: symlinks into this repo and marked copies. Other addons aren't touched. |
 | `just status` | Shows the AddOns path and mode in use, and which addons came from this repo. |
 | `just setup` | Clones or updates into `.cache/` (gitignored): Blizzard's UI source and generated API docs for the Forever client ([Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source), `forever` branch, `Interface/AddOns` only, ~60 MB), plus annotations for lua-language-server: [Ketho/vscode-wow-api](https://github.com/Ketho/vscode-wow-api) for the game API, events, and widgets, and the `forever` branch of [NumyAddon/FramexmlAnnotations](https://github.com/NumyAddon/FramexmlAnnotations) for Blizzard's UI code. Both are MIT licensed. Installs [busted](https://lunarmodules.github.io/busted/) 2.2.0 into `.cache/rocks` with LuaRocks. Also installs the lefthook git hooks. Rerun it after a game patch. |
-| `just check` | Syntax-checks every addon `.lua` with the real Lua 5.1 `luac` (the game's Lua version, which rejects 5.2+ syntax such as `goto` and `//`). Then checks every registered event and `C_*` function against Forever's own API docs (`scripts/check-api.lua`). Then runs `lua-language-server --check` for undefined globals, typos, and wrong argument types. Runs `setup` first if the annotations are missing. Exits non-zero if it finds problems. |
+| `just check` | Syntax-checks every addon `.lua` with the real Lua 5.1 `luac` (the game's Lua version, which rejects 5.2+ syntax such as `goto` and `//`). Then checks every registered event and `C_*` function against Forever's own API docs (`scripts/check-api.lua`). Then checks each addon's `.toc` (`scripts/check-toc.lua`): named after its folder, one `## Interface:` with a single Forever number (160xx) that every `.toc` shares, every listed file exists, and every `.lua`/`.xml` in the folder is listed (or pulled in by a listed `.xml`; `Bindings.xml` loads on its own). Then runs `lua-language-server --check` for undefined globals, typos, and wrong argument types. Runs `setup` first if the annotations are missing. Exits non-zero if it finds problems. |
 | `just test` | Runs the busted unit tests in `tests/` (`*_spec.lua`). They cover plain logic that doesn't call the game, such as KindHands' buff choice in `KindHands/Logic.lua`; nothing in the game API is faked. |
 | `just fmt` | Formats addon Lua with StyLua (`.stylua.toml`: 4 spaces, 100 columns). |
 | `just fmt-check` | Fails if anything isn't formatted. Changes nothing. |
 
 ## Git hooks
 
-[lefthook](https://lefthook.dev/) (`lefthook.yml`) runs on every commit that touches `.lua` files:
+[lefthook](https://lefthook.dev/) (`lefthook.yml`) runs on every commit that touches `.lua` files (check also on `.toc` and `.xml` files):
 
 1. **fmt**: StyLua formats the staged files, and the changes are re-staged into the commit. This never fails the commit.
 2. **check**: runs `just check`. The commit is blocked if it reports problems.

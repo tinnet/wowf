@@ -16,6 +16,7 @@ addons_dir := wow_dir / "_forever_/Interface/AddOns"
 # mise's own chatter (auto prune, install progress) out, errors still show
 x := "mise exec --quiet --"
 lua_files := "$(git ls-files --cached --others --exclude-standard '*.lua' ':!types/*' ':!scripts/*' ':!tests/*')"
+toc_files := "$(git ls-files --cached --others --exclude-standard '*/*.toc')"
 test_files := "$(git ls-files --cached --others --exclude-standard 'tests/*.lua')"
 busted := ".cache/rocks/bin/busted"
 api_docs := ".cache/wow-ui-source-forever/Interface/AddOns/Blizzard_APIDocumentationGenerated"
@@ -129,6 +130,7 @@ check: _ensure-setup
     for f in {{lua_files}}; do {{x}} luac -p "$f"; done
     echo "luac 5.1: ok"
     {{x}} lua scripts/check-api.lua "{{api_docs}}" {{lua_files}}
+    {{x}} lua scripts/check-toc.lua {{toc_files}}
     out="$({ {{x}} lua-language-server --check . --checklevel=Warning 2>&1 || true; } | tr '\r' '\n' | sed 's/\x1b\[[0-9;]*m//g' | grep -v -e '^Initializing' -e '>>>>' -e '^ *$')"
     echo "$out"
     grep -q "no problems found" <<<"$out"
