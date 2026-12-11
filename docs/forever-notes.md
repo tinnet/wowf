@@ -68,6 +68,16 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   find "Alphonze Elric": the full name is needed, and `UnitName` apparently no longer gave
   the surname. `UnitNameUnmodified("target")` returns `"Alphonze", "Elric"` (`/dump`,
   2026-12-01); Blizzard builds full names from it too (`NameUtil.GetUnmodifiedUnitFullName`).
+- World map drawings: Forever's gamepad interface reads the world map from secure code as it
+  opens and closes (`MapCanvasMixin:OnHide`, `FrameControlsManager`, then the protected
+  `SetPreferredGamepadInteractTarget`), so anything an addon writes into the map's tables (a
+  data provider, a pin from `AcquirePin`, fields set by calling map methods) gets those calls
+  blocked. It also hooks `CreateFrame` and rebuilds an open panel's buttons when the new
+  frame's parent is on it. Safe pattern: frames of your own made with no parent, then
+  `SetParent(map:GetCanvas())`; only read the map; plain frames, no Button and no
+  OnMouseDown/OnMouseUp, so its navigation doesn't scan them. Source: Polestar 0.4.5
+  `Nav/MapCanvas.lua` and `Core/Init.lua` comments (read 2026-12-10; not reproduced by us).
+  LostAndFound's pins follow it.
 - Secure action buttons honor the `useOnKeyDown` attribute; with it `false` and
   `RegisterForClicks("AnyUp")`, key bindings and `/click Button` both fire once.
 - `MuteSoundFile(fileID)` works although it isn't in the API docs. The spell fizzle sounds

@@ -1,5 +1,6 @@
 -- LostAndFound: says when one of the four Lost mobs of Duskwood (the Valor family quests) is
--- near, with a sound, a line in chat, a banner, and a button that targets it.
+-- near, with a sound, a line in chat, a banner, and a button that targets it. Pins.lua draws
+-- where they spawn on the world map.
 --
 -- Cost: outside Duskwood, in a rest area (Darkshire), or once you have all four items, it
 -- listens to nothing but zone and resting changes; with all four it stops even those until
@@ -159,6 +160,7 @@ local function refreshWanted()
             remaining = remaining + 1
         end
     end
+    ns.Pins.SetWanted(wanted)
     if shown and not wanted[shown.id] then
         hideButton()
     end

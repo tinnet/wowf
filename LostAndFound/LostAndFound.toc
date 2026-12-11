@@ -6,4 +6,5 @@
 ## IconTexture: Interface\Icons\INV_Misc_Spyglass_02
 
 Logic.lua
+Pins.lua
 LostAndFound.lua
