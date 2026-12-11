@@ -137,4 +137,6 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   Sword 281145, 79363); "The Valor Family" itself is 96139. Polestar's Codex lists them as
   ordinary NPCs with 37/26/23/17 spawn points, not as rares, so rare alerts (Polestar's,
   Forever++'s) never fire for them (Polestar_QuestDB and Polestar_Codex 0.4.5, read
-  2026-12-10). Their classification in game not checked yet.
+  2026-12-10). Their classification in game not checked yet. Matching their NPC ID from
+  `UnitGUID` on nameplate/mouseover/target works: LostAndFound alerted on one right away
+  (seen by the player, 2026-12-10).
