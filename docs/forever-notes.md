@@ -139,4 +139,6 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   Forever++'s) never fire for them (Polestar_QuestDB and Polestar_Codex 0.4.5, read
   2026-12-10). Their classification in game not checked yet. Matching their NPC ID from
   `UnitGUID` on nameplate/mouseover/target works: LostAndFound alerted on one right away
-  (seen by the player, 2026-12-10).
+  (seen by the player, 2026-12-10). Its secure button with `type` "macro" and
+  `/targetexact <NPC name>` targeted the mob when clicked out of combat (2026-12-10; in
+  combat not tried).
