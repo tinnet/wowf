@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: LostAndFound
+## Notes: Says when one of the four Lost mobs in Duskwood (the Valor family quests) is near, and gives you a button to target it.
+## Author: Martin Contento
+## Version: 0.1.0
+## IconTexture: Interface\Icons\INV_Misc_Spyglass_02
+
+Logic.lua
+LostAndFound.lua

@@ -131,3 +131,10 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   realm, and saves each one's equipped items in `BrotherBags[ruleset][owner].equip[1..19]`
   (BagBrother 12.1.16 `core/api/owners.lua`, `core/features/caching.lua`, and our own
   SavedVariables, 2026-12-07; DressCode reads it).
+- The Valor family quests start from items dropped by four Forever-only Duskwood mobs: Lost
+  Stalker 272260 (Ira's Dagger 281143, quest 96137), Lost Knight 272291 (Grant's Shield 281147,
+  79362), Lost Watcher 272273 (Merrick's Bow 281142, 96138), Lost Defender 272284 (Silvia's
+  Sword 281145, 79363); "The Valor Family" itself is 96139. Polestar's Codex lists them as
+  ordinary NPCs with 37/26/23/17 spawn points, not as rares, so rare alerts (Polestar's,
+  Forever++'s) never fire for them (Polestar_QuestDB and Polestar_Codex 0.4.5, read
+  2026-12-10). Their classification in game not checked yet.
