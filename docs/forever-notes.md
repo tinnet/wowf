@@ -78,6 +78,13 @@ where it came from and when. How to look up the API itself is in CLAUDE.md.
   OnMouseDown/OnMouseUp, so its navigation doesn't scan them. Source: Polestar 0.4.5
   `Nav/MapCanvas.lua` and `Core/Init.lua` comments (read 2026-12-10; not reproduced by us).
   LostAndFound's pins follow it.
+- OpenMap (v0.8.19) in combat: while the map is stitched and open in a fight, it moves its art
+  onto a view frame of its own (level 9200) and sets Blizzard's canvas see-through
+  (`sc.Child:SetAlpha(0)`, `Map/OwnView.lua` `OwnViewStart`); `OwnViewStop` restores it when the
+  fight ends. Anything parented to `map:GetCanvas()` vanishes until then. Only HereBeDragons
+  icons are carried onto that view; the public `OpenMapAPI` (version 7) gives no access to it
+  (`GetPadMap` covers only the controller view). Seen in game with LostAndFound's circles
+  (2026-12-14).
 - Secure action buttons honor the `useOnKeyDown` attribute; with it `false` and
   `RegisterForClicks("AnyUp")`, key bindings and `/click Button` both fire once.
 - `MuteSoundFile(fileID)` works although it isn't in the API docs. The spell fizzle sounds
