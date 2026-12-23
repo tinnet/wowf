@@ -109,13 +109,9 @@ local function createMinimapButton()
     placeMinimapButton()
 end
 
--- also listed in the minimap's addon menu (AddonCompartmentFunc in the .toc)
-function KindHands_Compartment(_, mouse)
-    if mouse == "RightButton" then
-        ns.openOptions()
-    else
-        ns.togglePrompt()
-    end
+-- the entry in the minimap's addon menu (AddonCompartmentFunc in the .toc)
+function KindHands_Compartment()
+    ns.openOptions()
 end
 
 local f = CreateFrame("Frame")

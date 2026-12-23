@@ -5,6 +5,8 @@
 -- mouseover, soft target). A buff counts as there whenever it's there at all.
 -- The same button can be bound to a key or clicked from a macro; it then decides on
 -- the press, so it's never stale.
+-- Classes with nothing to give (Warrior, Rogue) get a /thank for whoever buffed them
+-- instead (option).
 -- This file reads the game; the choosing itself is in Logic.lua (tested in tests/).
 local ADDON, ns = ...
 local Logic = ns.Logic
@@ -274,11 +276,48 @@ local function sources()
     return list
 end
 
+-- Whether the button thanks people instead of buffing them: your class has no buffs.
+function ns.thanksMode()
+    return not BUFFS[playerClass] and db.thankBuffers
+end
+
+local thanked = {} -- guid -> GetTime() of your last thanks
+-- Someone the game has no unit for is only offered this long after their buff: they've
+-- probably walked off, and an emote only reaches people close by.
+local THANK_BY_NAME_FOR = 60
+
+-- Who the next press thanks: a choice like pick()'s, with `thanks` and no rank; or nil.
+local function pickThanks()
+    for _, b in ipairs(Logic.toThank(ns.buffers(), thanked)) do
+        local unit = plain(UnitTokenFromGUID(b.guid))
+        local near
+        if unit then
+            near = UnitIsVisible(unit)
+        else
+            near = GetTime() - b.at < THANK_BY_NAME_FOR
+        end
+        if near then
+            return {
+                thanks = true,
+                unit = unit,
+                guid = b.guid,
+                who = b.name,
+                targetName = b.targetName,
+                class = b.class,
+                why = "buffed you",
+            }
+        end
+    end
+end
+
 -- What the next press casts: { rank, unit, guid, who, targetName, class, why, byName,
 -- buffer }, byName = cast by a /target macro (no usable unit; buffer: someone who
 -- buffed you, without any unit); or nil and the names of those who lack something of yours but are
 -- out of range.
 local function pick()
+    if ns.thanksMode() then
+        return pickThanks(), {}
+    end
     prepare()
     local far, done, now = {}, {}, GetTime()
     for guid, untilAt in pairs(ns.skip) do
@@ -362,7 +401,9 @@ end
 
 -- Why there's nothing to cast.
 local function nothingToCast(far)
-    if not BUFFS[playerClass] then
+    if ns.thanksMode() then
+        return "nobody to thank"
+    elseif not BUFFS[playerClass] then
         return "no buffs for your class"
     elseif not canGiveAnything() then
         return "you don't know any buff to give yet"
@@ -421,6 +462,9 @@ local current -- what the button shows: pick()'s choice, or nil
 local fighting = false -- from PLAYER_REGEN_DISABLED, a moment before InCombatLockdown()
 
 local function describe(choice)
+    if choice.thanks then
+        return "Thank"
+    end
     local spell = C_Spell.GetSpellName(choice.rank.id) or "?"
     local rank = plain(C_Spell.GetSpellSubtext(choice.rank.id))
     if rank and rank ~= "" then
@@ -435,8 +479,8 @@ local function show(choice)
         button:Hide()
         return
     end
-    icon:SetTexture(C_Spell.GetSpellTexture(choice.rank.id))
-    icon:SetDesaturated(not C_Spell.IsSpellUsable(choice.rank.id))
+    icon:SetTexture(choice.thanks and ICON or C_Spell.GetSpellTexture(choice.rank.id))
+    icon:SetDesaturated(not choice.thanks and not C_Spell.IsSpellUsable(choice.rank.id))
     local color = choice.class and C_ClassColor.GetClassColor(choice.class)
     local who = choice.who or "?"
     whoText:SetText(color and color:WrapTextInColorCode(who) or who)
@@ -477,6 +521,10 @@ button:SetScript("PreClick", function(self)
     end
     if not choice then
         say(nothingToCast(far))
+    elseif choice.thanks then
+        -- what typing "/thank Name" runs (ChatFrameEditBox.lua); your target stays
+        C_ChatInfo.PerformEmote("THANK", choice.unit or choice.targetName or choice.who)
+        thanked[choice.guid] = GetTime()
     elseif choice.byName then
         -- before the click: the macro's cast fires UNIT_SPELLCAST_SENT right away
         ns.beforeByName({
@@ -511,7 +559,9 @@ button:SetScript("PostClick", function(self)
     end
     self:SetAttribute("type", nil)
     local c = self.pressed
-    if c then
+    if c and c.thanks then
+        refresh() -- on to the next one, or hide
+    elseif c then
         -- for UI_ERROR_MESSAGE: who and what, should the game refuse it
         lastPress = { guid = c.guid, id = ns.watchedID(c.rank.id), at = GetTime() }
     end
@@ -538,7 +588,12 @@ button:SetScript("OnEnter", function(self)
     end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(describe(current))
-    GameTooltip:AddLine(("on %s (%s)"):format(current.who or "?", current.why), 1, 1, 1)
+    GameTooltip:AddLine(
+        (current.thanks and "%s (%s)" or "on %s (%s)"):format(current.who or "?", current.why),
+        1,
+        1,
+        1
+    )
     if current.byName then
         GameTooltip:AddLine(
             "Targets them by name for the cast, then gives your target back.",
@@ -596,6 +651,10 @@ end
 
 local function status()
     local choice, far = pick()
+    if ns.thanksMode() then
+        chat(choice and "next press thanks " .. (choice.who or "?") .. "." or "nobody to thank.")
+        return
+    end
     local next_ = choice
             and ("%s on %s (%s)"):format(describe(choice), choice.who or "?", choice.why)
         or ("nothing (" .. nothingToCast(far) .. ")")
@@ -669,6 +728,18 @@ local function registerSettings()
                 .. "Off: Might for melee (you too), Wisdom for casters; Kings for who already "
                 .. "has that from another Paladin, or before you know it. Might's flat attack "
                 .. "power beats Kings' 10% stats for melee at almost every level."
+        )
+    end
+    if not BUFFS[select(2, UnitClass("player"))] then
+        checkbox(
+            "KINDHANDS_THANK_BUFFERS",
+            "thankBuffers",
+            "Thank people who buff you",
+            true,
+            "Your class has no buffs to give, so the button shows who buffed you in the last "
+                .. "5 minutes and a click does /thank at them. The game only says who buffed "
+                .. "you when it has a unit for them: friendly player nameplates help. "
+                .. "Off: the button stays hidden on this class."
         )
     end
     checkbox(

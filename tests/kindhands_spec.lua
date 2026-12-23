@@ -206,3 +206,28 @@ describe("ranks", function()
         assert.equal(MIGHT, first("PALADIN", unit("WARRIOR", { level = 5 }), known))
     end)
 end)
+
+describe("toThank", function()
+    local function guids(list)
+        local out = {}
+        for i, b in ipairs(list) do
+            out[i] = b.guid
+        end
+        return out
+    end
+
+    it("offers everyone not thanked yet, in the order given", function()
+        local list = { { guid = "a", at = 20 }, { guid = "b", at = 10 } }
+        assert.same({ "a", "b" }, guids(Logic.toThank(list, {})))
+    end)
+
+    it("skips who was thanked, and buffs that land right after the thanks", function()
+        assert.same({}, Logic.toThank({ { guid = "a", at = 10 } }, { a = 12 }))
+        assert.same({}, Logic.toThank({ { guid = "a", at = 40 } }, { a = 12 }))
+    end)
+
+    it("offers them again for a later buff", function()
+        local later = 12 + Logic.THANKS_COVER + 1
+        assert.same({ "a" }, guids(Logic.toThank({ { guid = "a", at = later } }, { a = 12 })))
+    end)
+end)

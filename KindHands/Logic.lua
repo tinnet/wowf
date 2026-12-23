@@ -197,3 +197,20 @@ function Logic.candidates(class, unit, known, onlySuitable, kingsFirst)
     end
     return out
 end
+
+-- Someone thanked isn't offered again for buffs that land within this many seconds
+-- of the thanks (Fortitude, thanks, then Spirit is one kindness, not two).
+Logic.THANKS_COVER = 60
+
+-- Who to thank, for classes with no buffs to give back: the entries of `buffers`
+-- ({ guid, at = when they buffed you }) not thanked since. `thanked`: guid -> when.
+function Logic.toThank(buffers, thanked)
+    local out = {}
+    for _, b in ipairs(buffers) do
+        local last = thanked[b.guid]
+        if not last or b.at > last + Logic.THANKS_COVER then
+            out[#out + 1] = b
+        end
+    end
+    return out
+end

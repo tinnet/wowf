@@ -1,4 +1,5 @@
--- KindHands: who just buffed you, for "Buff back people who buff you".
+-- KindHands: who just buffed you, for "Buff back people who buff you" and, on classes
+-- without buffs, "Thank people who buff you".
 -- Watches your own buffs (UNIT_AURA on you) and remembers the players who cast
 -- one of a minute or more, for a few minutes. KindHands.lua offers them while the
 -- game has a unit for them (target, group, mouseover, a nameplate), and by name
@@ -12,7 +13,7 @@ local plain = ns.plain
 local MIN_DURATION = 60 -- seconds; shorter auras (Renew, shields, procs) aren't buffs
 local KEEP = 300 -- seconds a buffer stays on the list after their last buff
 
--- guid -> { guid, name, targetName, at, seen, gone }. seen: them as readUnit read them
+-- guid -> { guid, name, targetName, class, at, seen, gone }. seen: them as readUnit read them
 -- when they buffed you (for buffing back by name). gone: a by-name press couldn't
 -- target them; skipped until the game has a unit for them again or they buff again.
 local buffers = {}
@@ -55,6 +56,7 @@ local function noticed(aura)
         guid = guid,
         name = who,
         targetName = ns.targetName(source),
+        class = plain(select(2, UnitClass(source))),
         at = GetTime(),
         -- what they have and their level now, for buffing back once the game has
         -- no unit for them any more
@@ -110,7 +112,7 @@ local function onAura(info)
         stale = false
         seed()
     end
-    if not (ns.db and ns.db.buffBuffers) then
+    if not (ns.db and (ns.db.buffBuffers or ns.thanksMode())) then
         return
     end
     for _, aura in ipairs(info.addedAuras or {}) do
