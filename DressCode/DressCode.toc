@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: DressCode
-## Notes: Shows what your alts are wearing, from the gear Bagnon/Bagnonium (BagBrother) saves for each character.
+## Notes: Shows what your alts are wearing, from the gear Bagnon/Bagnonium (BagBrother) saves for each character. Adds a button to the dressing room that takes all items off and puts them back.
 ## Author: Martin Contento
 ## Version: 0.1.0
 ## IconTexture: Interface\Icons\INV_Chest_Cloth_17
@@ -9,3 +9,4 @@
 
 Logic.lua
 DressCode.lua
+DressingRoom.lua

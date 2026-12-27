@@ -17,6 +17,14 @@ DEFAULT_CHAT_FRAME = {}
 
 --- Blizzard_FrameXMLBase/Constants.lua
 ---@type integer
+INVSLOT_FIRST_EQUIPPED = 1
+
+--- Blizzard_FrameXMLBase/Constants.lua
+---@type integer
+INVSLOT_LAST_EQUIPPED = 19
+
+--- Blizzard_FrameXMLBase/Constants.lua
+---@type integer
 INVSLOT_MAINHAND = 16
 
 --- Blizzard_FrameXMLBase/Constants.lua
