@@ -206,7 +206,7 @@ The first pass got these defaults wrong. They were already wrong in the November
 
 ✔ = has it, ★ = on by default, (off) = there but off by default.
 
-Our addons: Snap = SnapLoot, NST = NoSmallTalk, Rank = RankUp (Eno’s Toolbox), KH = KindHands, Fish = SpaceFish,
+Our addons: Snap = SnapLoot (Eno’s Toolbox), NST = NoSmallTalk, Rank = RankUp (Eno’s Toolbox), KH = KindHands, Fish = SpaceFish,
 Crate = CrateExpectations, Sparkle = QuestSparkle (Eno’s Toolbox), DC = DressCode.
 
 | Feature | Leatrix | Forever++ | OneForAll | Polestar | Clashes with ours |
@@ -253,16 +253,16 @@ Crate = CrateExpectations, Sparkle = QuestSparkle (Eno’s Toolbox), DC = DressC
 
 ## For our setup
 
-- **Forever++** is still the best fit if we want an all-in-one. It now comes almost quiet: only
-  Fast Loot fights one of ours (SnapLoot), so turn that part off. Leave Highest Rank on Bars,
+- **Forever++** is still the best fit if we want an all-in-one. SnapLoot steps aside
+  when its Fast Loot is active. Leave Highest Rank on Bars,
   Smart Buff, Fishing and Quest Item Sparkles off, or they'd double RankUp, KindHands,
   SpaceFish and QuestSparkle. Wait for the next release rather than running `main`.
 - **OneForAll** is still the place for dungeon, attunement, Library Books and profession data.
   It now talks to the guild in two ways: `guildMap` can be turned off; the attunement sharing
   can't. Its quest item sparkles (on) do what QuestSparkle does; harmless twice.
 - **Polestar:** before running it in a group, turn off its party chat lines, unless the group
-  should see your quest progress in chat. Also turn off its fast loot and skip gossip, which
-  fight SnapLoot and NoSmallTalk.
+  should see your quest progress in chat. Turn off skip gossip to avoid doubling NoSmallTalk.
+  SnapLoot steps aside when Polestar fast loot is active.
 - **Leatrix** is the safe one: nothing on until you pick it, no network, slow and steady.
 - **Don't stack them:** the overlap got bigger, not smaller. All four have flight timers, three
   have talent planners and gear advice, three can auto-accept quests.
