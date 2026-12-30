@@ -68,34 +68,20 @@ f:SetScript("OnEvent", function(_, event, name)
     end
 end)
 
-ns.registerModule("QuestSparkle", function(settings, category)
+ns.registerModule("QuestSparkle", "INV_Enchant_ShardBrilliantLarge", function(settings, page)
     db = settings
     db.previous = db.previous or {}
-    local function checkbox(key, label, tooltip)
-        if db[key] == nil then
-            db[key] = true
-        end
-        local setting = Settings.RegisterAddOnSetting(
-            category,
-            "ENOSTOOLBOX_" .. key:upper(),
-            key,
-            db,
-            Settings.VarType.Boolean,
-            label,
-            Settings.Default.True
-        )
-        setting:SetValueChangedCallback(apply)
-        Settings.CreateCheckbox(category, setting, tooltip)
-    end
-    checkbox(
+    page.checkbox(
         "sparkle",
         "Keep quest sparkles on",
-        "Keep the game's loot sparkle on after graphics changes. Turning this off restores your previous setting."
+        "Keep the game's loot sparkle on after graphics changes. Turning this off restores your previous setting.",
+        apply
     )
-    checkbox(
+    page.checkbox(
         "icon",
         "Keep object interaction icons on",
-        "Keep the game's icon on for the object selected by the Interact Key. Enable Interact Key in Controls to use it. Turning this off restores your previous setting."
+        "Show the icon for the object selected by the Interact Key. Enable Interact Key in Controls to use it. Turning this off restores your previous setting.",
+        apply
     )
     f:RegisterEvent("PLAYER_LOGIN")
     f:RegisterEvent("CVAR_UPDATE")

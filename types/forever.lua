@@ -107,9 +107,3 @@ RAID_CLASS_COLORS = {}
 --- locale): "A more powerful spell is already active"
 ---@type string
 SPELL_FAILED_AURA_BOUNCED = ""
-
---- Blizzard_Settings_Shared/Blizzard_SettingControls.lua
----@type fun(name: string, tooltip?: string, newTagID?: string): table
-CreateSettingsListSectionHeaderInitializer = nil
----@type fun(name: string, text: string, onClick: function, tooltip: string, addSearchTags: boolean): table
-CreateSettingsButtonInitializer = nil

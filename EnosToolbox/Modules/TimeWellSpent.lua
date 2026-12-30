@@ -284,7 +284,7 @@ events:SetScript("OnEvent", function(_, event, ...)
         end
     end
 end)
-ns.registerModule("TimeWellSpent", function(settings, _, layout)
+ns.registerModule("TimeWellSpent", "INV_Misc_PocketWatch_01", function(settings, page)
     db = settings
     db.chars = db.chars or {}
     db.collapsed = db.collapsed or {}
@@ -293,11 +293,13 @@ ns.registerModule("TimeWellSpent", function(settings, _, layout)
     events:RegisterEvent("PLAYER_LEVEL_UP")
     events:RegisterEvent("PLAYER_LOGOUT")
 
-    layout:AddInitializer(
-        CreateSettingsButtonInitializer("Account playtime", "View totals", function()
-            SettingsPanel:Close(true)
+    page.action(
+        "View totals",
+        "See time played by class and character. You can also use /aplayed or /tws.",
+        function()
+            ns.hideToolbox()
             showTotals()
-        end, "Show time played by class and character. Also available with /aplayed or /tws.", true)
+        end
     )
 end)
 

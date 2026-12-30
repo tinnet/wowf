@@ -2,12 +2,13 @@
 ## Title: Eno's Toolbox
 ## Notes: Small tweaks for WoW Forever, with RankUp, QuestSparkle and TimeWellSpent.
 ## Author: Martin Contento
-## Version: 0.2.0
+## Version: 0.3.0
 ## IconTexture: Interface\Icons\INV_Misc_EngGizmos_19
 ## SavedVariables: EnosToolboxDB
 ## AddonCompartmentFunc: EnosToolbox_Compartment
 
 Core.lua
+Options.lua
 Minimap.lua
 Modules/RankUpLogic.lua
 Modules/RankUp.lua

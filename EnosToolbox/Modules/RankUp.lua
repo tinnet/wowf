@@ -122,41 +122,19 @@ StaticPopupDialogs["ENOSTOOLBOX_RANKUP_IGNORE"] = {
     hideOnEscape = true,
 }
 
-ns.registerModule("RankUp", function(settings, category, layout)
+ns.registerModule("RankUp", "Spell_ChargePositive", function(settings, page)
     db = settings
     db.ignore = db.ignore or {}
-    if db.enabled == nil then
-        db.enabled = true
-    end
-    local setting = Settings.RegisterAddOnSetting(
-        category,
-        "ENOSTOOLBOX_RANKUP",
+    page.checkbox(
         "enabled",
-        db,
-        Settings.VarType.Boolean,
         "Upgrade action bar spells",
-        Settings.Default.True
+        "Use your highest rank at login, when learning spells and after talent changes. Turning this off leaves your bars as they are.",
+        queueScan
     )
-    setting:SetValueChangedCallback(function()
-        queueScan()
-    end)
-    Settings.CreateCheckbox(
-        category,
-        setting,
-        "Use the highest rank you know at login, when you learn a spell and when talents change. Turning this off leaves your bars as they are."
-    )
-    layout:AddInitializer(CreateSettingsButtonInitializer("Ignored spells", "Edit list", function()
+    page.action("Edit list", "Keep lower ranks of specific spells on your bars.", function()
         StaticPopup_Show("ENOSTOOLBOX_RANKUP_IGNORE")
-    end, "Keep deliberate downranks by spell name.", true))
-    layout:AddInitializer(
-        CreateSettingsButtonInitializer(
-            "Action bars",
-            "Scan now",
-            scanNow,
-            "Upgrade spells now. Waits until combat ends and your cursor is free.",
-            true
-        )
-    )
+    end)
+    page.action("Scan now", "Upgrade spells once combat ends and your cursor is free.", scanNow)
 
     f:RegisterEvent("PLAYER_LOGIN")
     f:RegisterEvent("LEARNED_SPELL_IN_SKILL_LINE")
@@ -179,7 +157,7 @@ SlashCmdList.RANKUP = function(msg)
     elseif cmd == "scan" then
         scanNow()
     elseif cmd == "" then
-        ns.openOptions()
+        ns.showToolbox("RankUp")
     else
         print_("/rankup scan | ignore <Spell Name> | unignore <Spell Name> | list")
     end

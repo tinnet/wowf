@@ -1,5 +1,4 @@
 local _, ns = ...
-local ICON = "Interface\\Icons\\INV_Misc_EngGizmos_19"
 
 local db
 local minimapButton
@@ -63,7 +62,7 @@ local function createMinimapButton()
     bg:SetSize(20, 20)
     bg:SetPoint("TOPLEFT", 7, -5)
     local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture(ICON)
+    icon:SetTexture(ns.icon)
     icon:SetSize(17, 17)
     icon:SetPoint("TOPLEFT", 7, -6)
     local border = b:CreateTexture(nil, "OVERLAY")
