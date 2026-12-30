@@ -117,6 +117,7 @@ local function createPage(module, index)
             changed()
         end)
         describe(check, help)
+        return last
     end
 
     function page.action(text, help, action)

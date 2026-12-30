@@ -1,6 +1,6 @@
 local _, ns = ...
 local Logic = ns.rankUpLogic
-local db
+local db, refreshPicker
 -- action slots that hold the player's own spells: bars 1-6 plus class bonus bars
 -- (pages 1-10), and MultiBar5-7 (pages 13-15). Pages 11-12 are override/possess bars.
 local SLOT_RANGES = { { 1, 120 }, { 145, 180 } }
@@ -86,6 +86,9 @@ local function queueScan(delay)
 end
 
 f:SetScript("OnEvent", function(_, event)
+    if event == "LEARNED_SPELL_IN_SKILL_LINE" or event == "CHARACTER_POINTS_CHANGED" then
+        refreshPicker()
+    end
     if event == "PLAYER_LOGIN" then
         queueScan(2)
     else
@@ -104,37 +107,95 @@ local function scanNow()
     end
 end
 
-StaticPopupDialogs["ENOSTOOLBOX_RANKUP_IGNORE"] = {
-    text = "Keep lower ranks of these spells. Separate spell names with commas.",
-    button1 = "Save",
-    button2 = "Cancel",
-    hasEditBox = 1,
-    editBoxWidth = 340,
-    maxLetters = 0,
-    OnShow = function(dialog)
-        dialog:GetEditBox():SetText(Logic.formatIgnoreList(db.ignore))
-    end,
-    OnAccept = function(dialog)
-        db.ignore = Logic.parseIgnoreList(dialog:GetEditBox():GetText())
-    end,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-}
+local function initSpellRow(row, spell)
+    if not row.check then
+        row:SetHeight(26)
+        row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+        row.check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+        row.check:SetSize(24, 24)
+        row.check:SetPoint("LEFT")
+        row.check:EnableMouse(false)
+        row.icon = row:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(20, 20)
+        row.icon:SetPoint("LEFT", row.check, "RIGHT", 3, 0)
+        row.label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        row.label:SetPoint("LEFT", row.icon, "RIGHT", 7, 0)
+        row.label:SetPoint("RIGHT", -4, 0)
+        row.label:SetJustifyH("LEFT")
+        row.label:SetWordWrap(false)
+        row:SetScript("OnClick", function(self)
+            local key = self.key
+            db.ignore[key] = not db.ignore[key] or nil
+            -- Keep the row under the pointer until the next search or reopen.
+            self.check:SetChecked(db.ignore[key] == true)
+        end)
+    end
+    row.key = spell.key
+    row.label:SetText(spell.name)
+    row.icon:SetTexture(
+        spell.id and C_Spell.GetSpellTexture(spell.id) or "Interface\\Icons\\INV_Misc_QuestionMark"
+    )
+    row.check:SetChecked(db.ignore[spell.key] == true)
+end
+
+local function createPicker(frame, anchor)
+    local heading = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    heading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -20)
+    heading:SetText("Never upgrade checked spells")
+    local search = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
+    search:SetSize(166, 22)
+    search:SetPoint("LEFT", heading, "LEFT", 224, 0)
+
+    local list = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
+    ---@cast list WowScrollBoxList
+    list:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", -2, -12)
+    list:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -18, 0)
+    local bar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
+    bar:SetPoint("TOPLEFT", list, "TOPRIGHT", 6, 0)
+    bar:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 6, 0)
+    local view = CreateScrollBoxListLinearView()
+    view:SetElementExtent(26)
+    view:SetElementInitializer("Button", initSpellRow)
+    ScrollUtil.InitScrollBoxListWithScrollBar(list, bar, view)
+    local empty = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    empty:SetPoint("CENTER", list)
+    empty:SetText("No matching spells")
+
+    local best = {}
+    local function filter()
+        local rows = Logic.choices(best, db.ignore, search:GetText())
+        list:SetDataProvider(CreateDataProvider(rows))
+        empty:SetShown(#rows == 0)
+    end
+    refreshPicker = function()
+        if frame:IsVisible() then
+            best = buildBestRanks()
+            filter()
+        end
+    end
+    search:HookScript("OnTextChanged", filter)
+    frame:SetScript("OnShow", refreshPicker)
+    frame:SetScript("OnHide", function()
+        search:ClearFocus()
+        search:SetText("")
+    end)
+end
 
 ns.registerModule("RankUp", "Spell_ChargePositive", function(settings, page)
     db = settings
     db.ignore = db.ignore or {}
-    page.checkbox(
+    local anchor = page.checkbox(
         "enabled",
         "Upgrade action bar spells",
         "Use your highest rank at login, when learning spells and after talent changes. Turning this off leaves your bars as they are.",
         queueScan
     )
-    page.action("Edit list", "Keep lower ranks of specific spells on your bars.", function()
-        StaticPopup_Show("ENOSTOOLBOX_RANKUP_IGNORE")
-    end)
-    page.action("Scan now", "Upgrade spells once combat ends and your cursor is free.", scanNow)
+    createPicker(page.frame, anchor)
+    local scanButton = CreateFrame("Button", nil, page.frame, "UIPanelButtonTemplate")
+    scanButton:SetSize(104, 24)
+    scanButton:SetPoint("TOPRIGHT", 0, 4)
+    scanButton:SetText("Scan now")
+    scanButton:SetScript("OnClick", scanNow)
 
     f:RegisterEvent("PLAYER_LOGIN")
     f:RegisterEvent("LEARNED_SPELL_IN_SKILL_LINE")
@@ -147,9 +208,11 @@ SlashCmdList.RANKUP = function(msg)
     cmd = cmd:lower()
     if cmd == "ignore" and rest ~= "" then
         db.ignore[rest:lower()] = true
+        refreshPicker()
         print_("ignoring " .. rest)
     elseif cmd == "unignore" and rest ~= "" then
         db.ignore[rest:lower()] = nil
+        refreshPicker()
         print_("no longer ignoring " .. rest)
     elseif cmd == "list" then
         local names = Logic.formatIgnoreList(db.ignore)
