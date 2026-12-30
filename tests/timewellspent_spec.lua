@@ -1,7 +1,7 @@
--- TimeWellSpent's durations and class breakdown (TimeWellSpent/Logic.lua). Plain data only.
+-- TimeWellSpent's durations and class breakdown (EnosToolbox/Modules/TimeWellSpentLogic.lua). Plain data only.
 local ns = {}
-assert(loadfile("TimeWellSpent/Logic.lua"))("TimeWellSpent", ns)
-local Logic = ns.Logic
+assert(loadfile("EnosToolbox/Modules/TimeWellSpentLogic.lua"))("EnosToolbox", ns)
+local Logic = ns.timeWellSpentLogic
 
 describe("durations", function()
     it("shows days and hours, hours and minutes, or minutes", function()

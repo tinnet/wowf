@@ -5,9 +5,9 @@
 -- and the estimate is saved on logout, so totals are never a session behind. The next
 -- login's server reply replaces the estimate.
 local _, ns = ...
-local Logic = ns.Logic
+local Logic = ns.timeWellSpentLogic
 
-local db -- TimeWellSpentDB
+local db
 local playerKey
 local baseline, baselineAt -- server's /played for this character, and GetTime() of the reply
 local window, listBox, totalText, ticker
@@ -241,11 +241,11 @@ local function createWindow()
     end)
 end
 
-local function toggle()
+local function showTotals()
     if not window then
         createWindow()
     end
-    window:SetShown(not window:IsShown())
+    window:Show()
 end
 
 ---------------------------------------------------------------------------
@@ -265,10 +265,6 @@ end
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
-        TimeWellSpentDB = TimeWellSpentDB or {}
-        db = TimeWellSpentDB
-        db.chars = db.chars or {}
-        db.collapsed = db.collapsed or {}
         playerKey = UnitName("player") .. "-" .. GetRealmName()
         requestPlayed()
     elseif event == "TIME_PLAYED_MSG" then
@@ -288,16 +284,29 @@ events:SetScript("OnEvent", function(_, event, ...)
         end
     end
 end)
-events:RegisterEvent("PLAYER_LOGIN")
-events:RegisterEvent("TIME_PLAYED_MSG")
-events:RegisterEvent("PLAYER_LEVEL_UP")
-events:RegisterEvent("PLAYER_LOGOUT")
+ns.registerModule("TimeWellSpent", function(settings, _, layout)
+    db = settings
+    db.chars = db.chars or {}
+    db.collapsed = db.collapsed or {}
+    events:RegisterEvent("PLAYER_LOGIN")
+    events:RegisterEvent("TIME_PLAYED_MSG")
+    events:RegisterEvent("PLAYER_LEVEL_UP")
+    events:RegisterEvent("PLAYER_LOGOUT")
 
--- also listed in the minimap's addon menu (AddonCompartmentFunc in the .toc)
-function TimeWellSpent_Toggle()
-    toggle()
-end
+    layout:AddInitializer(
+        CreateSettingsButtonInitializer("Account playtime", "View totals", function()
+            SettingsPanel:Close(true)
+            showTotals()
+        end, "Show time played by class and character. Also available with /aplayed or /tws.", true)
+    )
+end)
 
 SLASH_TIMEWELLSPENT1 = "/aplayed"
 SLASH_TIMEWELLSPENT2 = "/tws"
-SlashCmdList.TIMEWELLSPENT = toggle
+SlashCmdList.TIMEWELLSPENT = function()
+    if window and window:IsShown() then
+        window:Hide()
+    else
+        showTotals()
+    end
+end

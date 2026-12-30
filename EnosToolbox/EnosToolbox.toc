@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Eno's Toolbox
-## Notes: Small tweaks for WoW Forever, including RankUp for action bars.
+## Notes: Small tweaks for WoW Forever, with RankUp and TimeWellSpent.
 ## Author: Martin Contento
-## Version: 0.1.0
+## Version: 0.2.0
 ## IconTexture: Interface\Icons\INV_Misc_EngGizmos_19
 ## SavedVariables: EnosToolboxDB
 ## AddonCompartmentFunc: EnosToolbox_Compartment
@@ -11,3 +11,5 @@ Core.lua
 Minimap.lua
 Modules/RankUpLogic.lua
 Modules/RankUp.lua
+Modules/TimeWellSpentLogic.lua
+Modules/TimeWellSpent.lua

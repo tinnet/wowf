@@ -3,7 +3,7 @@
 local _, ns = ...
 
 local Logic = {}
-ns.Logic = Logic
+ns.timeWellSpentLogic = Logic
 
 -- "3d 4h", "4h 12m", "12m". Days above a day, minutes below one, never seconds.
 function Logic.duration(seconds)
