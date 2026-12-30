@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Eno's Toolbox
-## Notes: Small tweaks for WoW Forever, with RankUp and TimeWellSpent.
+## Notes: Small tweaks for WoW Forever, with RankUp, QuestSparkle and TimeWellSpent.
 ## Author: Martin Contento
 ## Version: 0.2.0
 ## IconTexture: Interface\Icons\INV_Misc_EngGizmos_19
@@ -11,5 +11,6 @@ Core.lua
 Minimap.lua
 Modules/RankUpLogic.lua
 Modules/RankUp.lua
+Modules/QuestSparkle.lua
 Modules/TimeWellSpentLogic.lua
 Modules/TimeWellSpent.lua
