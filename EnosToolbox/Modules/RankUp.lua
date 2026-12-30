@@ -1,4 +1,6 @@
-local ADDON = ...
+local _, ns = ...
+local Logic = ns.rankUpLogic
+local db
 -- action slots that hold the player's own spells: bars 1-6 plus class bonus bars
 -- (pages 1-10), and MultiBar5-7 (pages 13-15). Pages 11-12 are override/possess bars.
 local SLOT_RANGES = { { 1, 120 }, { 145, 180 } }
@@ -34,6 +36,9 @@ end
 
 local function scan()
     pending = false
+    if not db.enabled then
+        return
+    end
     if InCombatLockdown() then
         -- only listen for leaving combat while a scan is waiting on it
         f:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -47,7 +52,7 @@ local function scan()
     end
 
     local best = buildBestRanks()
-    local ignore = RankUpDB.ignore
+    local ignore = db.ignore
 
     for _, range in ipairs(SLOT_RANGES) do
         for slot = range[1], range[2] do
@@ -73,62 +78,108 @@ local function scan()
 end
 
 local function queueScan(delay)
-    if pending then
+    if pending or not db.enabled then
         return
     end
     pending = true
     C_Timer.After(delay or 0.5, scan)
 end
 
-f:SetScript("OnEvent", function(_, event, arg1)
-    if event == "ADDON_LOADED" then
-        if arg1 ~= ADDON then
-            return
-        end
-        RankUpDB = RankUpDB or {}
-        -- ignore list is keyed by lowercase spell name (older saves used typed case)
-        local ignore = {}
-        for name in pairs(RankUpDB.ignore or {}) do
-            ignore[name:lower()] = true
-        end
-        RankUpDB.ignore = ignore
-        f:UnregisterEvent("ADDON_LOADED")
-    elseif event == "PLAYER_LOGIN" then
+f:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_LOGIN" then
         queueScan(2)
-    elseif event == "LEARNED_SPELL_IN_SKILL_LINE" or event == "CHARACTER_POINTS_CHANGED" then
-        queueScan()
-    elseif event == "PLAYER_REGEN_ENABLED" then
-        f:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    else
+        if event == "PLAYER_REGEN_ENABLED" then
+            f:UnregisterEvent("PLAYER_REGEN_ENABLED")
+        end
         queueScan()
     end
 end)
 
-f:RegisterEvent("ADDON_LOADED")
-f:RegisterEvent("PLAYER_LOGIN")
-f:RegisterEvent("LEARNED_SPELL_IN_SKILL_LINE")
-f:RegisterEvent("CHARACTER_POINTS_CHANGED") -- talents can grant spells/ranks
+local function scanNow()
+    if db.enabled then
+        queueScan(0)
+    else
+        print_("Enable RankUp in Eno's Toolbox first.")
+    end
+end
+
+StaticPopupDialogs["ENOSTOOLBOX_RANKUP_IGNORE"] = {
+    text = "Keep lower ranks of these spells. Separate spell names with commas.",
+    button1 = "Save",
+    button2 = "Cancel",
+    hasEditBox = 1,
+    editBoxWidth = 340,
+    maxLetters = 0,
+    OnShow = function(dialog)
+        dialog:GetEditBox():SetText(Logic.formatIgnoreList(db.ignore))
+    end,
+    OnAccept = function(dialog)
+        db.ignore = Logic.parseIgnoreList(dialog:GetEditBox():GetText())
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+}
+
+ns.registerModule("RankUp", function(settings, category, layout)
+    db = settings
+    db.ignore = db.ignore or {}
+    if db.enabled == nil then
+        db.enabled = true
+    end
+    local setting = Settings.RegisterAddOnSetting(
+        category,
+        "ENOSTOOLBOX_RANKUP",
+        "enabled",
+        db,
+        Settings.VarType.Boolean,
+        "Upgrade action bar spells",
+        Settings.Default.True
+    )
+    setting:SetValueChangedCallback(function()
+        queueScan()
+    end)
+    Settings.CreateCheckbox(
+        category,
+        setting,
+        "Use the highest rank you know at login, when you learn a spell and when talents change. Turning this off leaves your bars as they are."
+    )
+    layout:AddInitializer(CreateSettingsButtonInitializer("Ignored spells", "Edit list", function()
+        StaticPopup_Show("ENOSTOOLBOX_RANKUP_IGNORE")
+    end, "Keep deliberate downranks by spell name.", true))
+    layout:AddInitializer(
+        CreateSettingsButtonInitializer(
+            "Action bars",
+            "Scan now",
+            scanNow,
+            "Upgrade spells now. Waits until combat ends and your cursor is free.",
+            true
+        )
+    )
+
+    f:RegisterEvent("PLAYER_LOGIN")
+    f:RegisterEvent("LEARNED_SPELL_IN_SKILL_LINE")
+    f:RegisterEvent("CHARACTER_POINTS_CHANGED")
+end)
 
 SLASH_RANKUP1 = "/rankup"
 SlashCmdList.RANKUP = function(msg)
     local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
     cmd = cmd:lower()
     if cmd == "ignore" and rest ~= "" then
-        RankUpDB.ignore[rest:lower()] = true
+        db.ignore[rest:lower()] = true
         print_("ignoring " .. rest)
     elseif cmd == "unignore" and rest ~= "" then
-        RankUpDB.ignore[rest:lower()] = nil
+        db.ignore[rest:lower()] = nil
         print_("no longer ignoring " .. rest)
     elseif cmd == "list" then
-        local n = 0
-        for name in pairs(RankUpDB.ignore) do
-            print_("  " .. name)
-            n = n + 1
-        end
-        if n == 0 then
-            print_("ignore list is empty")
-        end
+        local names = Logic.formatIgnoreList(db.ignore)
+        print_(#names > 0 and names or "ignore list is empty")
     elseif cmd == "scan" then
-        scan()
+        scanNow()
+    elseif cmd == "" then
+        ns.openOptions()
     else
         print_("/rankup scan | ignore <Spell Name> | unignore <Spell Name> | list")
     end

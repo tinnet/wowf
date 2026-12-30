@@ -206,7 +206,7 @@ The first pass got these defaults wrong. They were already wrong in the November
 
 ✔ = has it, ★ = on by default, (off) = there but off by default.
 
-Our addons: Snap = SnapLoot, NST = NoSmallTalk, Rank = RankUp, KH = KindHands, Fish = SpaceFish,
+Our addons: Snap = SnapLoot, NST = NoSmallTalk, Rank = RankUp (Eno’s Toolbox), KH = KindHands, Fish = SpaceFish,
 Crate = CrateExpectations, Sparkle = QuestSparkle, DC = DressCode.
 
 | Feature | Leatrix | Forever++ | OneForAll | Polestar | Clashes with ours |
