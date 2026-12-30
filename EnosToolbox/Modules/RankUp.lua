@@ -8,6 +8,7 @@ local BANK = Enum.SpellBookSpellBank.Player
 
 local f = CreateFrame("Frame")
 local pending = false -- a scan is queued (debounce)
+local reportCompletion = false -- manual requests can join a queued or deferred scan
 
 local function print_(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99RankUp|r: " .. msg)
@@ -37,6 +38,7 @@ end
 local function scan()
     pending = false
     if not db.enabled then
+        reportCompletion = false
         return
     end
     if InCombatLockdown() then
@@ -53,6 +55,7 @@ local function scan()
 
     local best = buildBestRanks()
     local ignore = db.ignore
+    local updated = 0
 
     for _, range in ipairs(SLOT_RANGES) do
         for slot = range[1], range[2] do
@@ -70,9 +73,24 @@ local function scan()
                     C_Spell.PickupSpell(newID)
                     PlaceAction(slot)
                     ClearCursor()
+                    updated = updated + 1
                     print_(("%s: %s -> %s (slot %d)"):format(name, from or "?", to or "?", slot))
                 end
             end
+        end
+    end
+
+    if reportCompletion then
+        reportCompletion = false
+        if updated == 0 then
+            print_("Scan complete. No upgrades needed.")
+        else
+            print_(
+                ("Scan complete. Updated %d action bar %s."):format(
+                    updated,
+                    updated == 1 and "slot" or "slots"
+                )
+            )
         end
     end
 end
@@ -101,6 +119,7 @@ end)
 
 local function scanNow()
     if db.enabled then
+        reportCompletion = true
         queueScan(0)
     else
         print_("Enable RankUp in Eno's Toolbox first.")
