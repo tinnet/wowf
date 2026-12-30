@@ -207,7 +207,7 @@ The first pass got these defaults wrong. They were already wrong in the November
 ✔ = has it, ★ = on by default, (off) = there but off by default.
 
 Our addons: Snap = SnapLoot, NST = NoSmallTalk, Rank = RankUp, KH = KindHands, Fish = SpaceFish,
-Crate = CrateExpectations, Sparkle = QuestSparkle, D2D = DustToDust, DC = DressCode.
+Crate = CrateExpectations, Sparkle = QuestSparkle, DC = DressCode.
 
 | Feature | Leatrix | Forever++ | OneForAll | Polestar | Clashes with ours |
 |---|---|---|---|---|---|
@@ -231,7 +231,7 @@ Crate = CrateExpectations, Sparkle = QuestSparkle, D2D = DustToDust, DC = DressC
 | AH buying helper | – | – | cheap upgrades | guide shopping | |
 | Waylaid Crates | – | AH list, bundle costs | Favor calculator | – | Crate (partly) |
 | Quest item sparkles | – | (off) | ✔★ | – | Sparkle |
-| Disenchant | – | prices, one-key DE (off) | DE mats (off) | helper | D2D (partly) |
+| Disenchant | – | prices, one-key DE (off) | DE mats (off) | helper | |
 | Profession helpers | – | ✔ | ✔ (skill-up guide, Favor) | profession guides | |
 | Gathering-node map | – | ✔★ | helpers | gathering guides | |
 | Library Books tracker | – | – | ✔★ | – | |
