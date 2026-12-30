@@ -10,7 +10,7 @@ local Logic = ns.timeWellSpentLogic
 local db
 local playerKey
 local baseline, baselineAt -- server's /played for this character, and GetTime() of the reply
-local window, listBox, totalText, ticker
+local panel, listBox, totalText
 
 local ROW_HEIGHT = 18
 
@@ -61,7 +61,7 @@ local function requestPlayed()
 end
 
 ---------------------------------------------------------------------------
--- The window
+-- Toolbox page
 ---------------------------------------------------------------------------
 local refresh
 
@@ -170,7 +170,7 @@ local function initRow(row, data)
 end
 
 function refresh()
-    if not (window and window:IsShown()) then
+    if not panel:IsVisible() then
         return
     end
     local total, classes = Logic.breakdown(currentChars())
@@ -191,34 +191,23 @@ function refresh()
     end
     listBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
     totalText:SetText(
-        ("Total: |cffffffff%s|r  (%d characters)"):format(Logic.duration(total), count)
+        ("Total: |cffffffff%s|r  (%d %s)"):format(
+            Logic.duration(total),
+            count,
+            count == 1 and "character" or "characters"
+        )
     )
 end
 
-local function createWindow()
-    window = CreateFrame("Frame", "TimeWellSpentWindow", UIParent, "BasicFrameTemplateWithInset")
-    window:SetSize(340, 400)
-    window:SetPoint("CENTER")
-    window:SetFrameStrata("HIGH")
-    window:SetClampedToScreen(true)
-    window:SetMovable(true)
-    window:EnableMouse(true)
-    window:RegisterForDrag("LeftButton")
-    window:SetScript("OnDragStart", window.StartMoving)
-    window:SetScript("OnDragStop", window.StopMovingOrSizing)
-    window:Hide()
-    tinsert(UISpecialFrames, "TimeWellSpentWindow") -- Escape closes it
+local function createBreakdown(frame)
+    panel = frame
+    totalText = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    totalText:SetPoint("TOPRIGHT", 0, -3)
 
-    local title = window.TitleText or window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    if not window.TitleText then
-        title:SetPoint("TOP", 0, -5)
-    end
-    title:SetText("TimeWellSpent: /played")
-
-    listBox = CreateFrame("Frame", nil, window, "WowScrollBoxList")
-    listBox:SetPoint("TOPLEFT", 12, -30)
-    listBox:SetPoint("BOTTOMRIGHT", -28, 32)
-    local bar = CreateFrame("EventFrame", nil, window, "MinimalScrollBar")
+    listBox = CreateFrame("Frame", nil, panel, "WowScrollBoxList")
+    listBox:SetPoint("TOPLEFT", 0, -30)
+    listBox:SetPoint("BOTTOMRIGHT", -18, 0)
+    local bar = CreateFrame("EventFrame", nil, panel, "MinimalScrollBar")
     bar:SetPoint("TOPLEFT", listBox, "TOPRIGHT", 6, 0)
     bar:SetPoint("BOTTOMLEFT", listBox, "BOTTOMRIGHT", 6, 0)
     local view = CreateScrollBoxListLinearView()
@@ -226,26 +215,17 @@ local function createWindow()
     view:SetElementInitializer("Button", initRow)
     ScrollUtil.InitScrollBoxListWithScrollBar(listBox, bar, view)
 
-    totalText = window:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    totalText:SetPoint("BOTTOMLEFT", 16, 12)
-
-    window:SetScript("OnShow", function()
+    local ticker
+    panel:SetScript("OnShow", function()
         refresh()
         ticker = C_Timer.NewTicker(30, refresh) -- the current character's time counts up
     end)
-    window:SetScript("OnHide", function()
+    panel:SetScript("OnHide", function()
         if ticker then
             ticker:Cancel()
             ticker = nil
         end
     end)
-end
-
-local function showTotals()
-    if not window then
-        createWindow()
-    end
-    window:Show()
 end
 
 ---------------------------------------------------------------------------
@@ -293,22 +273,15 @@ ns.registerModule("TimeWellSpent", "INV_Misc_PocketWatch_01", function(settings,
     events:RegisterEvent("PLAYER_LEVEL_UP")
     events:RegisterEvent("PLAYER_LOGOUT")
 
-    page.action(
-        "View totals",
-        "See time played by class and character. You can also use /aplayed or /tws.",
-        function()
-            ns.hideToolbox()
-            showTotals()
-        end
-    )
+    createBreakdown(page.frame)
 end)
 
 SLASH_TIMEWELLSPENT1 = "/aplayed"
 SLASH_TIMEWELLSPENT2 = "/tws"
 SlashCmdList.TIMEWELLSPENT = function()
-    if window and window:IsShown() then
-        window:Hide()
+    if panel:IsVisible() then
+        ns.hideToolbox()
     else
-        showTotals()
+        ns.showToolbox("TimeWellSpent")
     end
 end

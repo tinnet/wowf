@@ -120,12 +120,6 @@ local function createPage(module, index)
         return last
     end
 
-    function page.action(text, help, action)
-        local b = button(frame, text, action)
-        b:SetPoint("TOPLEFT", last, "BOTTOMLEFT", -2, -18)
-        describe(b, help)
-    end
-
     module.init(settings, page)
 end
 
