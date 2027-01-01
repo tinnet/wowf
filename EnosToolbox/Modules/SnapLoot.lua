@@ -57,7 +57,7 @@ ns.registerModule("SnapLoot", "INV_Misc_Coin_01", function(settings, page)
     db = settings
     local frame = page.frame
     local status = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    status:SetWidth(394)
+    status:SetWidth(page.width)
     status:SetJustifyH("LEFT")
     local autoLoot = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     autoLoot:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -18)
