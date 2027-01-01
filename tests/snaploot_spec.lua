@@ -1,4 +1,7 @@
-local conflicts = assert(loadfile("EnosToolbox/Modules/SnapLootLogic.lua"))().conflicts
+local Logic = assert(loadfile("EnosToolbox/Conflicts.lua"))()
+local function conflicts(...)
+    return Logic.conflicts("loot", ...)
+end
 
 describe("SnapLoot conflicts", function()
     it("ignores absent addons and changed settings", function()

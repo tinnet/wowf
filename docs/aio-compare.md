@@ -206,7 +206,7 @@ The first pass got these defaults wrong. They were already wrong in the November
 
 ✔ = has it, ★ = on by default, (off) = there but off by default.
 
-Our addons: Snap = SnapLoot (Eno’s Toolbox), NST = NoSmallTalk, Rank = RankUp (Eno’s Toolbox), KH = KindHands, Fish = SpaceFish,
+Our addons: Snap = SnapLoot (Eno’s Toolbox), NST = NoSmallTalk (Eno’s Toolbox), Rank = RankUp (Eno’s Toolbox), KH = KindHands, Fish = SpaceFish,
 Crate = CrateExpectations (Eno’s Toolbox), Sparkle = QuestSparkle (Eno’s Toolbox), DC = DressCode (Eno’s Toolbox).
 
 | Feature | Leatrix | Forever++ | OneForAll | Polestar | Clashes with ours |
@@ -261,7 +261,7 @@ Crate = CrateExpectations (Eno’s Toolbox), Sparkle = QuestSparkle (Eno’s Too
   It now talks to the guild in two ways: `guildMap` can be turned off; the attunement sharing
   can't. Its quest item sparkles (on) do what QuestSparkle does; harmless twice.
 - **Polestar:** before running it in a group, turn off its party chat lines, unless the group
-  should see your quest progress in chat. Turn off skip gossip to avoid doubling NoSmallTalk.
+  should see your quest progress in chat. NoSmallTalk pauses when Skip Gossip is enabled.
   SnapLoot steps aside when Polestar fast loot is active.
 - **Leatrix** is the safe one: nothing on until you pick it, no network, slow and steady.
 - **Don't stack them:** the overlap got bigger, not smaller. All four have flight timers, three

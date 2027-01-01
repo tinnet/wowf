@@ -1,11 +1,12 @@
 ## Interface: 16001
 ## Title: Eno's Toolbox
-## Notes: Small tweaks for WoW Forever, with CrateExpectations, DressCode, NoFizzle, RankUp, QuestSparkle, SnapLoot and TimeWellSpent.
+## Notes: Small tweaks for WoW Forever, with CrateExpectations, DressCode, NoFizzle, NoSmallTalk, RankUp, QuestSparkle, SnapLoot and TimeWellSpent.
 ## Author: Martin Contento
-## Version: 0.6.0
+## Version: 0.7.0
 ## IconTexture: Interface\Icons\INV_Misc_EngGizmos_19
 ## OptionalDeps: BagBrother, Syndicator
 ## SavedVariables: EnosToolboxDB
+## SavedVariablesPerCharacter: EnosToolboxCharDB
 ## AddonCompartmentFunc: EnosToolbox_Compartment
 
 Core.lua
@@ -16,7 +17,7 @@ Modules/RankUp.lua
 Modules/QuestSparkle.lua
 Modules/TimeWellSpentLogic.lua
 Modules/TimeWellSpent.lua
-Modules/SnapLootLogic.lua
+Conflicts.lua
 Modules/SnapLoot.lua
 Modules/DressCodeLogic.lua
 Modules/DressingRoom.lua
@@ -25,3 +26,4 @@ Modules/NoFizzleLogic.lua
 Modules/NoFizzle.lua
 Modules/CrateExpectationsLogic.lua
 Modules/CrateExpectations.lua
+Modules/NoSmallTalk.lua

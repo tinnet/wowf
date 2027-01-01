@@ -3,8 +3,8 @@ ns.title = "Eno's Toolbox"
 ns.icon = "Interface\\Icons\\INV_Misc_EngGizmos_19"
 local modules = {}
 
-function ns.registerModule(name, icon, init)
-    modules[#modules + 1] = { name = name, icon = icon, init = init }
+function ns.registerModule(name, icon, init, perCharacter)
+    modules[#modules + 1] = { name = name, icon = icon, init = init, perCharacter = perCharacter }
 end
 
 function ns.loadedGlobal(addon, key)
@@ -29,6 +29,7 @@ f:SetScript("OnEvent", function(self, _, addon)
     end
     self:UnregisterEvent("ADDON_LOADED")
     EnosToolboxDB = EnosToolboxDB or {}
+    EnosToolboxCharDB = EnosToolboxCharDB or {}
     local db = EnosToolboxDB
     ns.initOptions(db, modules)
     ns.initMinimap(db)

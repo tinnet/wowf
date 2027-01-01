@@ -96,8 +96,9 @@ local function createPage(module, index)
     last:SetColorTexture(0.59, 0.46, 0.17, 1)
     last:SetSize(CONTENT_WIDTH, 1)
     last:SetPoint("TOPLEFT", 0, -26)
-    local settings = db[module.name] or {}
-    db[module.name] = settings
+    local store = module.perCharacter and EnosToolboxCharDB or db
+    local settings = store[module.name] or {}
+    store[module.name] = settings
     local page = { frame = frame, selection = selection, name = name, width = CONTENT_WIDTH }
     pages[module.name] = page
 

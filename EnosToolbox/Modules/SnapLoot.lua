@@ -8,22 +8,12 @@
 local _, ns = ...
 local db
 
--- Check at loot time so load order, profile switches and live toggles don't
--- leave a stale decision. Never load another addon or write its settings.
-local function conflicts()
-    return ns.snapLootLogic.conflicts(
-        ns.loadedGlobal("Polestar", "Polestar"),
-        ns.loadedGlobal("Leatrix_Plus", "LeaPlusDB"),
-        ns.loadedGlobal("ForeverPlusPlus", "ForeverPlusPlusAPI")
-    )
-end
-
 -- LOOT_READY can fire twice for the same loot window; act once per window
 -- (reset on LOOT_CLOSED; the timeout only guards against a missed close).
 local handledAt
 
 local function onLootReady(autoloot)
-    if not db.enabled or not autoloot or conflicts() then
+    if not db.enabled or not autoloot or ns.conflicts("loot") then
         return
     end
     local now = GetTime()
@@ -58,7 +48,7 @@ ns.registerModule("SnapLoot", "INV_Misc_Coin_01", function(settings, page)
     autoLoot:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -18)
 
     local function refresh()
-        local other = conflicts()
+        local other = ns.conflicts("loot")
         if not db.enabled then
             status:SetText("SnapLoot is off.")
         elseif other then

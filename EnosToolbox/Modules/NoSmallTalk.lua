@@ -7,6 +7,8 @@
 -- still ask. ForceGossip is ignored: Forever sets it on plain vendors with greeting text.
 -- /nosmalltalk says why the last window wasn't skipped.
 
+local _, ns = ...
+local db
 local QUESTY = Enum.GossipOptionRecFlags.QuestLabelPrepend
     + Enum.GossipOptionRecFlags.PlayMovieLabelPrepend
 
@@ -45,11 +47,14 @@ local function onlyOption()
 end
 
 local f = CreateFrame("Frame")
-f:RegisterEvent("GOSSIP_SHOW")
-f:RegisterEvent("GOSSIP_CLOSED")
 f:SetScript("OnEvent", function(_, event)
     if event == "GOSSIP_CLOSED" then
         lastPicked = nil
+        return
+    end
+    local other = ns.conflicts("gossip")
+    if other then
+        lastReason = "gossip automation is on in " .. other
         return
     end
     if IsShiftKeyDown() then
@@ -74,7 +79,64 @@ f:SetScript("OnEvent", function(_, event)
     end
 end)
 
+ns.registerModule("NoSmallTalk", "Spell_Holy_Silence", function(settings, page)
+    db = settings
+    if db.enabled == nil then
+        db.enabled = false
+    end
+    local status = page.frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    status:SetWidth(page.width)
+    status:SetJustifyH("LEFT")
+    local function refresh()
+        local other = ns.conflicts("gossip")
+        if not db.enabled then
+            status:SetText("NoSmallTalk is off for this character.")
+        elseif other then
+            status:SetText("NoSmallTalk paused. Gossip automation is on in " .. other .. ".")
+        else
+            status:SetText("NoSmallTalk is active.")
+        end
+    end
+    local function sync()
+        if db.enabled then
+            f:RegisterEvent("GOSSIP_SHOW")
+            f:RegisterEvent("GOSSIP_CLOSED")
+        else
+            lastPicked = nil
+            f:UnregisterAllEvents()
+        end
+        refresh()
+    end
+    local anchor = page.checkbox(
+        "enabled",
+        "Skip single-option NPC greetings on this character",
+        "Pick the only available option when there are no quests. Hold Shift to read the greeting. NoSmallTalk leaves quest, movie and reward options alone.",
+        sync
+    )
+    status:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -20)
+    local note = page.frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    note:SetWidth(page.width)
+    note:SetJustifyH("LEFT")
+    note:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -12)
+    note:SetText(
+        "Checks Polestar, Leatrix Plus and Forever++ before each greeting. Reload after changing Leatrix Plus. Use /nosmalltalk to check the last greeting."
+    )
+    local ticker
+    page.frame:SetScript("OnShow", function()
+        refresh()
+        ticker = C_Timer.NewTicker(1, refresh)
+    end)
+    page.frame:SetScript("OnHide", function()
+        ticker:Cancel()
+    end)
+    sync()
+end, true)
+
 SLASH_NOSMALLTALK1 = "/nosmalltalk"
 SlashCmdList.NOSMALLTALK = function()
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99NoSmallTalk|r last NPC window: " .. lastReason)
+    local other = ns.conflicts("gossip")
+    local message = not db.enabled and "off for this character"
+        or other and ("paused for " .. other)
+        or ("last NPC window: " .. lastReason)
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99NoSmallTalk|r " .. message)
 end
