@@ -152,7 +152,7 @@ local function initSpellRow(row, spell)
     row.key = spell.key
     row.label:SetText(spell.name)
     row.icon:SetTexture(
-        spell.id and C_Spell.GetSpellTexture(spell.id) or "Interface\\Icons\\INV_Misc_QuestionMark"
+        C_Spell.GetSpellTexture(spell.id) or "Interface\\Icons\\INV_Misc_QuestionMark"
     )
     row.check:SetChecked(db.ignore[spell.key] == true)
 end
@@ -180,21 +180,40 @@ local function createPicker(frame, anchor)
     empty:SetPoint("CENTER", list)
     empty:SetText("No matching spells")
 
-    local best = {}
+    local best, ranked = {}, {}
     local function filter()
-        local rows = Logic.choices(best, db.ignore, search:GetText())
+        local rows = Logic.choices(best, ranked, db.ignore, search:GetText())
         list:SetDataProvider(CreateDataProvider(rows))
         empty:SetShown(#rows == 0)
     end
     refreshPicker = function()
         if frame:IsVisible() then
             best = buildBestRanks()
+            ranked = {}
+            for _, id in pairs(best) do
+                ranked[id] = Logic.hasRank(C_Spell.GetSpellSubtext(id))
+            end
             filter()
         end
     end
     search:HookScript("OnTextChanged", filter)
-    frame:SetScript("OnShow", refreshPicker)
+    -- Subtext can be empty until the client loads the spell. Only redraw
+    -- when a spell actually enters or leaves the ranked list.
+    frame:SetScript("OnEvent", function(_, _, id)
+        if ranked[id] ~= nil then
+            local hasRank = Logic.hasRank(C_Spell.GetSpellSubtext(id))
+            if ranked[id] ~= hasRank then
+                ranked[id] = hasRank
+                filter()
+            end
+        end
+    end)
+    frame:SetScript("OnShow", function()
+        frame:RegisterEvent("SPELL_TEXT_UPDATE")
+        refreshPicker()
+    end)
     frame:SetScript("OnHide", function()
+        frame:UnregisterEvent("SPELL_TEXT_UPDATE")
         search:ClearFocus()
         search:SetText("")
     end)
