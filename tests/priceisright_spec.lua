@@ -1,7 +1,7 @@
--- PriceIsRight's reading of Auctionator's database (PriceIsRight/Logic.lua). Plain data only.
+-- PriceIsRight's reading of Auctionator's database (EnosToolbox/Modules/PriceIsRightLogic.lua). Plain data only.
 local ns = {}
-assert(loadfile("PriceIsRight/Logic.lua"))("PriceIsRight", ns)
-local Logic = ns.Logic
+assert(loadfile("EnosToolbox/Modules/PriceIsRightLogic.lua"))("EnosToolbox", ns)
+local Logic = ns.priceLogic
 
 describe("reading Auctionator's keys", function()
     it("takes item IDs, random suffixes and item levels", function()
@@ -32,40 +32,70 @@ describe("an entry's history", function()
             { day = 2517, low = 120, high = 120, available = 4 },
             { day = 2515, low = 90, high = 150 },
         }, Logic.history(entry))
-        assert.equal(2517, Logic.lastDay(entry))
     end)
 
     it("copes with number day keys and missing fields", function()
         assert.same({ { day = 7, low = 5, high = 5 } }, Logic.history({ h = { [7] = 5 } }))
         assert.same({}, Logic.history({}))
-        assert.is_nil(Logic.lastDay({}))
     end)
 end)
 
-describe("searching", function()
-    local items = {
-        { key = "2771", itemID = 2771, name = "Tin Ore" },
-        { key = "2770", itemID = 2770, name = "Copper Ore" },
-        { key = "2772", itemID = 2772, name = "Iron Ore" },
-        { key = "2775", itemID = 2775 }, -- name not loaded yet
+describe("searching the price index", function()
+    local groups, byID = {}, {}
+    local labels = { [7] = "of the Bear" }
+    for _, key in ipairs({
+        "2771",
+        "2770",
+        "2772",
+        "gr:9807:7",
+        "gr:9807:of the Owl",
+        "9807",
+        "__dbversion",
+    }) do
+        Logic.addKey(groups, byID, key, labels)
+    end
+    local names = {
+        [2770] = "Copper Ore",
+        [2771] = "Tin Ore",
+        [2772] = "Iron Ore",
+        [9807] = "Superior Shoulders",
     }
+    for _, group in ipairs(groups) do
+        Logic.prepare(group, names[group.itemID])
+    end
+    table.sort(groups, Logic.byName)
 
-    local function names(found)
-        local list = {}
-        for _, item in ipairs(found) do
-            list[#list + 1] = item.name
+    local function search(text)
+        local found, query = {}, Logic.query(text)
+        for _, group in ipairs(groups) do
+            Logic.appendMatches(found, group, query)
         end
-        return list
+        local result = {}
+        for _, item in ipairs(found) do
+            result[#result + 1] = item.group.name .. item.suffix
+        end
+        return result
     end
 
-    it("matches every word, any case, sorted by name", function()
-        assert.same({ "Copper Ore", "Iron Ore", "Tin Ore" }, names(Logic.search(items, "ore")))
-        assert.same({ "Copper Ore" }, names(Logic.search(items, "ORE cop")))
-        assert.same({}, names(Logic.search(items, "bar")))
+    it("matches all words literally in sorted order", function()
+        assert.same({ "Copper Ore", "Iron Ore", "Tin Ore" }, search("ore"))
+        assert.same({ "Copper Ore" }, search("ORE cop"))
+        assert.same({}, search("["))
+        assert.same({}, search("bar"))
     end)
-
-    it("lists everything named for an empty query, and finds item IDs", function()
-        assert.equal(3, #Logic.search(items, ""))
-        assert.same({ "Iron Ore" }, names(Logic.search(items, " 2772 ")))
+    it("uses one base record for variants and decodes Forever suffixes", function()
+        assert.equal(4, #groups)
+        assert.same({ "Superior Shoulders of the Bear" }, search("BEAR sup"))
+        assert.same({ "Superior Shoulders of the Owl" }, search("owl"))
+        assert.same({}, search("owl bear"))
+    end)
+    it("lists all entries for an empty query and every variant by ID", function()
+        assert.equal(6, #search(""))
+        assert.same({ "Iron Ore" }, search(" 2772 "))
+        assert.same({
+            "Superior Shoulders",
+            "Superior Shoulders of the Bear",
+            "Superior Shoulders of the Owl",
+        }, search("9807"))
     end)
 end)

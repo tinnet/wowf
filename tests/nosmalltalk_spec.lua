@@ -7,16 +7,13 @@ describe("NoSmallTalk conflicts", function()
     it("ignores unrelated options, missing addons and malformed data", function()
         assert.is_nil(conflicts())
         assert.is_nil(conflicts({ QoL = true }, { FasterLooting = "On" }, { v1 = {} }))
-        assert.is_nil(conflicts(
-            {
-                QoL = {
-                    On = function(key)
-                        return key == "fastLoot"
-                    end,
-                },
+        assert.is_nil(conflicts({
+            QoL = {
+                On = function(key)
+                    return key == "fastLoot"
+                end,
             },
-            { AutomateGossip = "Off" }
-        ))
+        }, { AutomateGossip = "Off" }))
     end)
 
     it("lists each active provider and responds to live changes", function()
