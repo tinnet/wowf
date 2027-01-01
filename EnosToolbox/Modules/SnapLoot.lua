@@ -10,16 +10,11 @@ local db
 
 -- Check at loot time so load order, profile switches and live toggles don't
 -- leave a stale decision. Never load another addon or write its settings.
-local function loadedGlobal(addon, key)
-    local _, loaded = C_AddOns.IsAddOnLoaded(addon)
-    return loaded and _G[key]
-end
-
 local function conflicts()
     return ns.snapLootLogic.conflicts(
-        loadedGlobal("Polestar", "Polestar"),
-        loadedGlobal("Leatrix_Plus", "LeaPlusDB"),
-        loadedGlobal("ForeverPlusPlus", "ForeverPlusPlusAPI")
+        ns.loadedGlobal("Polestar", "Polestar"),
+        ns.loadedGlobal("Leatrix_Plus", "LeaPlusDB"),
+        ns.loadedGlobal("ForeverPlusPlus", "ForeverPlusPlusAPI")
     )
 end
 

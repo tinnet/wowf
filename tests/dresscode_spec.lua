@@ -1,7 +1,7 @@
--- DressCode's reading of BagBrother's saved data (DressCode/Logic.lua). Plain data only.
+-- DressCode's reading of BagBrother's saved data (EnosToolbox/Modules/DressCodeLogic.lua). Plain data only.
 local ns = {}
-assert(loadfile("DressCode/Logic.lua"))("DressCode", ns)
-local Logic = ns.Logic
+assert(loadfile("EnosToolbox/Modules/DressCodeLogic.lua"))("EnosToolbox", ns)
+local Logic = ns.dressCodeLogic
 
 describe("BagBrother's saved items", function()
     it("turns IDs and link payloads into item strings", function()
@@ -67,5 +67,46 @@ describe("characters", function()
         db.PvP = { ["Di Other"] = { level = 1, equip = {} } }
         assert.is_true(Logic.severalRealms(Logic.characters(db)))
         assert.is_false(Logic.severalRealms({}))
+    end)
+end)
+
+describe("DressCode integrations", function()
+    it("skips Syndicator ammo, preserves item variants and falls back to IDs", function()
+        local data = Logic.syndicatorGear({
+            {
+                details = { character = "Anni Eno", realm = "PvE", className = "MAGE" },
+                equipped = {
+                    { itemID = 5 },
+                    { itemLink = "|cnIQ3:|Hitem:10763:66::::|h[Hat]|h|r" },
+                    {},
+                    [20] = { itemID = 123 },
+                },
+            },
+        })
+        local c = Logic.characters(data)[1]
+        assert.equal("MAGE", c.class)
+        assert.same({ [1] = "item:10763:66::::", [19] = "123" }, c.equip)
+    end)
+
+    it("skips missing and hidden inventories", function()
+        assert.same(
+            {},
+            Logic.syndicatorGear({
+                {},
+                {
+                    details = { character = "Hidden", show = { inventory = false } },
+                    equipped = {
+                        {},
+                    },
+                },
+            })
+        )
+    end)
+
+    it("yields the all-items button only for enabled Leatrix dressup", function()
+        assert.is_true(Logic.hasDressup({ EnhanceDressup = "On", DressupItemButtons = "Off" }))
+        assert.is_false(Logic.hasDressup({ EnhanceDressup = "Off" }))
+        assert.is_false(Logic.hasDressup(nil))
+        assert.is_false(Logic.hasDressup("changed"))
     end)
 end)

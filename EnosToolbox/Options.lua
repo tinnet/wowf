@@ -126,7 +126,7 @@ local function createPage(module, index)
         last = frame:CreateTexture(nil, "BACKGROUND")
         last:SetSize(1, 1)
         last:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", -32, 0)
-        return last
+        return last, desc
     end
 
     module.init(settings, page)

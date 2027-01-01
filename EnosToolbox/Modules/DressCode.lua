@@ -1,16 +1,10 @@
--- DressCode: what your alts are wearing. BagBrother (the engine under Bagnon and
--- Bagnonium) saves every character's equipped items when they log in and when gear
--- changes, but only uses them for item counts in tooltips. This shows them: characters on
--- the left, the picked one's 19 slots on the right, laid out like the character sheet.
---
--- Read-only: nothing is saved by DressCode itself. A character shows up after it has
--- logged in once with BagBrother enabled.
+-- Read-only gear viewer for characters recorded by Syndicator or BagBrother.
 local _, ns = ...
-local Logic = ns.Logic
+local Logic = ns.dressCodeLogic
 
 local ROW_HEIGHT = 20
-local SLOT_SIZE = 32
-local SLOT_STEP = 38
+local SLOT_SIZE = 22
+local SLOT_STEP = 25
 
 -- slot name (for GetInventorySlotInfo's empty-slot texture), column, row
 local SLOTS = {
@@ -35,7 +29,8 @@ local SLOTS = {
     { "RangedSlot", 1, 10 },
 }
 
-local window, listBox, headerText, statusText
+local panel, listBox, headerText, statusText
+local updateButton
 local slotButtons = {} -- inventory slot ID -> button
 local characters = {}
 local selected -- the picked character's record from Logic.characters
@@ -60,7 +55,7 @@ end
 
 local function describe(c)
     local class = c.class and LOCALIZED_CLASS_NAMES_MALE[c.class] or ""
-    local text = ("Level %s %s"):format(c.level or "?", class)
+    local text = c.level and ("Level %s %s"):format(c.level, class) or class
     if showRealm then
         text = text .. " (" .. c.realm .. ")"
     end
@@ -100,7 +95,7 @@ local function showSlot(button)
     button.name:SetText(name)
     button.name:SetTextColor(r, g, b)
     local itemLevel = C_Item.GetDetailedItemLevelInfo(link)
-    button.level:SetText(itemLevel and ("Item level %d"):format(itemLevel) or "")
+    button.level:SetText(itemLevel and tostring(itemLevel) or "")
 end
 
 local function showGear()
@@ -108,12 +103,10 @@ local function showGear()
         local color = classColor(selected.class)
         local you = selected.name == playerKey() and " |cff999999(you)|r" or ""
         headerText:SetText(
-            color:WrapTextInColorCode(selected.name)
-                .. you
-                .. "\n|cffbbbbbb"
-                .. describe(selected)
-                .. ", as of their last login|r"
+            color:WrapTextInColorCode(selected.name) .. you .. "  " .. describe(selected)
         )
+    else
+        headerText:SetText("")
     end
     for _, button in pairs(slotButtons) do
         button:SetShown(selected ~= nil)
@@ -126,24 +119,36 @@ end
 ---------------------------------------------------------------------------
 -- The characters
 ---------------------------------------------------------------------------
-local function refresh()
-    if not (window and window:IsShown()) then
-        return
+local function readSyndicator(api)
+    local records = {}
+    for _, key in ipairs(api.GetAllCharacters()) do
+        records[#records + 1] = api.GetCharacter(key)
     end
-    local db = _G["BrotherBags"] -- BagBrother's saved variable
-    if type(db) ~= "table" then
-        characters, selected = {}, nil
-        headerText:SetText("")
-        statusText:SetText(
-            "|cffff5555BagBrother isn't loaded: turn on Bagnon or Bagnonium (and BagBrother).|r"
-        )
-        listBox:SetDataProvider(CreateDataProvider({}))
-        showGear()
-        return
-    end
+    return Logic.characters(Logic.syndicatorGear(records))
+end
 
+local function readGear()
+    local syndicator = ns.loadedGlobal("Syndicator", "Syndicator")
+    if type(syndicator) == "table" and type(syndicator.API) == "table" then
+        local ok, list = pcall(readSyndicator, syndicator.API)
+        if ok and #list > 0 then
+            return list, "Syndicator"
+        end
+    end
+    local bags = ns.loadedGlobal("BagBrother", "BrotherBags")
+    if type(bags) == "table" then
+        return Logic.characters(bags), "BagBrother"
+    end
+    return {}, nil
+end
+
+local function refresh()
+    if not panel:IsVisible() then
+        return
+    end
     local previous = selected
-    characters = Logic.characters(db)
+    local source
+    characters, source = readGear()
     showRealm = Logic.severalRealms(characters)
     selected = nil
     for _, c in ipairs(characters) do
@@ -164,12 +169,12 @@ local function refresh()
     end
 
     listBox:SetDataProvider(CreateDataProvider(characters), ScrollBoxConstants.RetainScrollPosition)
-    statusText:SetText(
-        #characters == 0 and "No characters saved yet: log in on each one once."
-            or ("%d characters. Missing one? Log in on it once."):format(#characters)
-    )
     if #characters == 0 then
-        headerText:SetText("")
+        statusText:SetText(
+            "No saved gear. Log in on each character with Syndicator or BagBrother enabled."
+        )
+    else
+        statusText:SetText(source .. "  •  Gear from each character's last session")
     end
     showGear()
 end
@@ -230,17 +235,17 @@ local function createSlot(parent, slotName, column, row)
     local slot, emptyTexture = GetInventorySlotInfo(slotName)
     local button = CreateFrame("ItemButton", nil, parent)
     button:SetSize(SLOT_SIZE, SLOT_SIZE)
-    button:SetPoint("TOPLEFT", 196 + (column - 1) * 200, -78 - (row - 1) * SLOT_STEP)
+    button:SetPoint("TOPLEFT", 164 + (column - 1) * 180, -106 - (row - 1) * SLOT_STEP)
     button.slot = slot
     button.emptyTexture = emptyTexture
 
     button.name = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    button.name:SetPoint("TOPLEFT", button, "TOPRIGHT", 6, -3)
-    button.name:SetWidth(150)
+    button.name:SetPoint("LEFT", button, "RIGHT", 5, 0)
+    button.name:SetWidth(117)
     button.name:SetJustifyH("LEFT")
     button.name:SetWordWrap(false)
     button.level = button:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    button.level:SetPoint("TOPLEFT", button.name, "BOTTOMLEFT", 0, -3)
+    button.level:SetPoint("RIGHT", button, "LEFT", 171, 0)
 
     button:SetScript("OnEnter", function(self)
         if self.link then
@@ -262,31 +267,13 @@ local function createSlot(parent, slotName, column, row)
     slotButtons[slot] = button
 end
 
-local function createWindow()
-    window = CreateFrame("Frame", "DressCodeWindow", UIParent, "BasicFrameTemplateWithInset")
-    window:SetSize(600, 500)
-    window:SetPoint("CENTER")
-    window:SetFrameStrata("HIGH")
-    window:SetClampedToScreen(true)
-    window:SetMovable(true)
-    window:EnableMouse(true)
-    window:RegisterForDrag("LeftButton")
-    window:SetScript("OnDragStart", window.StartMoving)
-    window:SetScript("OnDragStop", window.StopMovingOrSizing)
-    window:Hide()
-    tinsert(UISpecialFrames, "DressCodeWindow") -- Escape closes it
-
-    local title = window.TitleText or window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    if not window.TitleText then
-        title:SetPoint("TOP", 0, -5)
-    end
-    title:SetText("DressCode: what your characters wear")
-
-    listBox = CreateFrame("Frame", nil, window, "WowScrollBoxList")
-    listBox:SetPoint("TOPLEFT", 14, -32)
-    listBox:SetPoint("BOTTOMLEFT", 14, 30)
-    listBox:SetWidth(150)
-    local bar = CreateFrame("EventFrame", nil, window, "MinimalScrollBar")
+local function createViewer(frame)
+    panel = frame
+    listBox = CreateFrame("Frame", nil, panel, "WowScrollBoxList")
+    listBox:SetPoint("TOPLEFT", 0, -104)
+    listBox:SetPoint("BOTTOMLEFT", 0, 0)
+    listBox:SetWidth(136)
+    local bar = CreateFrame("EventFrame", nil, panel, "MinimalScrollBar")
     bar:SetPoint("TOPLEFT", listBox, "TOPRIGHT", 6, 0)
     bar:SetPoint("BOTTOMLEFT", listBox, "BOTTOMRIGHT", 6, 0)
     local view = CreateScrollBoxListLinearView()
@@ -294,53 +281,61 @@ local function createWindow()
     view:SetElementInitializer("Button", initRow)
     ScrollUtil.InitScrollBoxListWithScrollBar(listBox, bar, view)
 
-    statusText = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    statusText:SetPoint("BOTTOMLEFT", 16, 12)
+    statusText = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    statusText:SetPoint("TOPLEFT", 0, -86)
+    headerText = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    headerText:SetPoint("TOPRIGHT", 0, -3)
+    headerText:SetWidth(360)
+    headerText:SetWordWrap(false)
+    headerText:SetJustifyH("RIGHT")
 
-    headerText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    headerText:SetPoint("TOPLEFT", 196, -34)
-    headerText:SetPoint("RIGHT", -16, 0)
-    headerText:SetJustifyH("LEFT")
-    headerText:SetSpacing(4)
-
-    for _, s in ipairs(SLOTS) do
-        createSlot(window, s[1], s[2], s[3])
+    for _, slot in ipairs(SLOTS) do
+        createSlot(panel, slot[1], slot[2], slot[3])
     end
-
-    window:SetScript("OnShow", refresh)
+    panel:SetScript("OnShow", refresh)
 end
 
-local function toggle()
-    if not window then
-        createWindow()
-    end
-    window:SetShown(not window:IsShown())
-end
-
----------------------------------------------------------------------------
--- Events
----------------------------------------------------------------------------
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, itemID)
-    if event == "ITEM_DATA_LOAD_RESULT" then
+    if event == "PLAYER_LOGIN" then
+        updateButton()
+    elseif event == "ITEM_DATA_LOAD_RESULT" then
         if waiting[itemID] then
             waiting[itemID] = nil
             refreshSoon()
         end
     elseif event == "PLAYER_EQUIPMENT_CHANGED" then
-        refreshSoon() -- BagBrother saves the change on the same event; read it after
+        refreshSoon() -- Read after the bag addon processes the same event.
     end
 end)
-events:RegisterEvent("ITEM_DATA_LOAD_RESULT")
-events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
-
--- also listed in the minimap's addon menu (AddonCompartmentFunc in the .toc)
-function DressCode_Toggle()
-    toggle()
-end
+ns.registerModule("DressCode", "INV_Chest_Cloth_17", function(settings, page)
+    local help = "Click the shirt to remove or restore all items on the preview."
+    local _, description = page.checkbox(
+        "allItems",
+        "Show the All items button in the dressing room",
+        help,
+        function()
+            updateButton()
+        end
+    )
+    updateButton = function()
+        -- Leatrix creates its All items action independently of the per-slot icons.
+        local covered = Logic.hasDressup(ns.loadedGlobal("Leatrix_Plus", "LeaPlusDB"))
+        ns.showDressCodeButton(settings.allItems and not covered)
+        description:SetText(covered and "Leatrix Plus already provides this button." or help)
+    end
+    createViewer(page.frame)
+    events:RegisterEvent("PLAYER_LOGIN")
+    events:RegisterEvent("ITEM_DATA_LOAD_RESULT")
+    events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+end)
 
 SLASH_DRESSCODE1 = "/dresscode"
 SLASH_DRESSCODE2 = "/altgear"
 SlashCmdList.DRESSCODE = function()
-    toggle()
+    if panel:IsVisible() then
+        ns.hideToolbox()
+    else
+        ns.showToolbox("DressCode")
+    end
 end

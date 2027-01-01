@@ -8,7 +8,7 @@
 -- again. A character's equipped items are owner.equip[slot], slots 1-19 (no ammo).
 local _, ns = ...
 local Logic = {}
-ns.Logic = Logic
+ns.dressCodeLogic = Logic
 
 -- BagBrother saves an item as its link's payload ("6537:66::::::::17:...") or, when that
 -- adds nothing, just the item ID ("1769"); stacks get ";count" appended. Anything that
@@ -78,4 +78,41 @@ function Logic.severalRealms(list)
         end
     end
     return false
+end
+
+-- Syndicator stores ammo at index 1, then equipment slots 1-19 at indices
+-- 2-20. Normalize its character records without changing the source data.
+function Logic.syndicatorGear(records)
+    local db = {}
+    for _, record in pairs(records) do
+        local info = type(record) == "table" and record.details
+        if
+            type(info) == "table"
+            and type(info.character) == "string"
+            and type(record.equipped) == "table"
+            and next(record.equipped)
+            and not (type(info.show) == "table" and info.show.inventory == false)
+        then
+            local realm = info.realm or ""
+            db[realm] = db[realm] or {}
+            local equip = {}
+            for slot = 1, 19 do
+                local item = record.equipped[slot + 1]
+                if type(item) == "table" then
+                    local payload = type(item.itemLink) == "string"
+                        and item.itemLink:match("|H(item:[^|]+)")
+                    if payload or item.itemID then
+                        equip[slot] = payload or tostring(item.itemID)
+                    end
+                end
+            end
+            db[realm][info.character] =
+                { equip = equip, class = info.className, level = info.level }
+        end
+    end
+    return db
+end
+
+function Logic.hasDressup(saved)
+    return type(saved) == "table" and saved.EnhanceDressup == "On"
 end

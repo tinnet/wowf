@@ -7,6 +7,11 @@ function ns.registerModule(name, icon, init)
     modules[#modules + 1] = { name = name, icon = icon, init = init }
 end
 
+function ns.loadedGlobal(addon, key)
+    local _, loaded = C_AddOns.IsAddOnLoaded(addon)
+    return loaded and _G[key]
+end
+
 -- The minimap and slash commands never open Blizzard's panel manager.
 function ns.openOptions()
     ns.showToolbox()

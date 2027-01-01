@@ -1,9 +1,10 @@
 ## Interface: 16001
 ## Title: Eno's Toolbox
-## Notes: Small tweaks for WoW Forever, with RankUp, QuestSparkle, SnapLoot and TimeWellSpent.
+## Notes: Small tweaks for WoW Forever, with DressCode, RankUp, QuestSparkle, SnapLoot and TimeWellSpent.
 ## Author: Martin Contento
-## Version: 0.4.0
+## Version: 0.5.0
 ## IconTexture: Interface\Icons\INV_Misc_EngGizmos_19
+## OptionalDeps: BagBrother, Syndicator
 ## SavedVariables: EnosToolboxDB
 ## AddonCompartmentFunc: EnosToolbox_Compartment
 
@@ -17,3 +18,6 @@ Modules/TimeWellSpentLogic.lua
 Modules/TimeWellSpent.lua
 Modules/SnapLootLogic.lua
 Modules/SnapLoot.lua
+Modules/DressCodeLogic.lua
+Modules/DressingRoom.lua
+Modules/DressCode.lua
