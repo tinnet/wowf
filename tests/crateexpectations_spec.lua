@@ -1,7 +1,7 @@
--- CrateExpectations' crate reading and lookup (CrateExpectations/Logic.lua). Plain data only.
+-- CrateExpectations' crate reading and lookup (EnosToolbox/Modules/CrateExpectationsLogic.lua). Plain data only.
 local ns = {}
-assert(loadfile("CrateExpectations/Logic.lua"))("CrateExpectations", ns)
-local Logic = ns.Logic
+assert(loadfile("EnosToolbox/Modules/CrateExpectationsLogic.lua"))("EnosToolbox", ns)
+local Logic = ns.crateLogic
 
 describe("reading a crate's tooltip", function()
     it("takes the bundles in and after the Use line, until the list ends", function()

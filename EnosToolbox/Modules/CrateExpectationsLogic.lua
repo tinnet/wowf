@@ -3,7 +3,7 @@
 local _, ns = ...
 
 local Logic = {}
-ns.Logic = Logic
+ns.crateLogic = Logic
 
 -- Every shipment and the bundles it takes (one complete bundle fills a crate), by item name
 -- on an English client. From method.gg's Waylaid Crates guide (3 Nov 2026, beta data; checked

@@ -207,7 +207,7 @@ The first pass got these defaults wrong. They were already wrong in the November
 ✔ = has it, ★ = on by default, (off) = there but off by default.
 
 Our addons: Snap = SnapLoot (Eno’s Toolbox), NST = NoSmallTalk, Rank = RankUp (Eno’s Toolbox), KH = KindHands, Fish = SpaceFish,
-Crate = CrateExpectations, Sparkle = QuestSparkle (Eno’s Toolbox), DC = DressCode (Eno’s Toolbox).
+Crate = CrateExpectations (Eno’s Toolbox), Sparkle = QuestSparkle (Eno’s Toolbox), DC = DressCode (Eno’s Toolbox).
 
 | Feature | Leatrix | Forever++ | OneForAll | Polestar | Clashes with ours |
 |---|---|---|---|---|---|
@@ -229,7 +229,7 @@ Crate = CrateExpectations, Sparkle = QuestSparkle (Eno’s Toolbox), DC = DressC
 | Fishing helper | – | double-click (off) | – | – | Fish |
 | AH prices in tooltip | – | ✔ (own scan or Auctionator) | ✔ (Auctionator / TSM) | – | |
 | AH buying helper | – | – | cheap upgrades | guide shopping | |
-| Waylaid Crates | – | AH list, bundle costs | Favor calculator | – | Crate (partly) |
+| Waylaid Crates | – | AH list, bundle costs | Favor calculator | – | Crate marks ingredients separately |
 | Quest item sparkles | – | (off) | ✔★ | – | Sparkle |
 | Disenchant | – | prices, one-key DE (off) | DE mats (off) | helper | |
 | Profession helpers | – | ✔ | ✔ (skill-up guide, Favor) | profession guides | |
